@@ -568,7 +568,8 @@ def _vision_batch(frames: list[tuple[float, Path]], glossary: str,
         f"{model}:generateContent",
         headers={"x-goog-api-key": api_key},
         json={"contents": [{"parts": parts}],
-              "generationConfig": {"temperature": 0.1,
+              "generationConfig": {"temperature": 0.1, "maxOutputTokens": 8192,
+                                   "thinkingConfig": {"thinkingLevel": "low"},
                                    "responseMimeType": "application/json"}},
         timeout=180)
     r.raise_for_status()
@@ -584,6 +585,32 @@ def _vision_batch(frames: list[tuple[float, Path]], glossary: str,
         elif ko:  # tolerate old start/end shape
             out.append({"t": float(row.get("start", 0) or 0), "ko": ko})
     return out
+
+
+def _vision_batch_checked(frames, glossary, attempts, depth=0):
+    """Vision batch with coverage check: Gemini sometimes returns rows
+    for only the first part of a batch (captions stopped ~46s).
+    Missing frame times are re-asked in halves until covered."""
+    last_err=None
+    for model,key in attempts:
+        try:
+            rows=_vision_batch(frames, glossary, model, key); break
+        except Exception as e:
+            last_err=e
+    else:
+        raise RuntimeError(f"画面字幕识别失败：{last_err}")
+    got={round(float(r["t"]),2) for r in rows}
+    missing=[f for f in frames if round(f[0],2) not in got]
+    if missing and depth<4:
+        # re-ask missing frames in halves
+        mid=max(1,len(missing)//2)
+        for part in (missing[:mid], missing[mid:]):
+            if part:
+                rows.extend(_vision_batch_checked(part, glossary, attempts, depth+1))
+    elif missing:
+        # last resort: mark missing as empty so timing still closes
+        rows.extend({"t":t,"ko":""} for t,_ in missing)
+    return rows
 
 
 def _merge_caption_rows(rows: list[dict], duration: float) -> list[Segment]:
@@ -659,21 +686,12 @@ def transcribe_onscreen(src: str, duration: float,
             step = len(frames) / cap
             frames = [frames[int(i * step)] for i in range(cap)]
         rows: list[dict] = []
-        batch, overlap = 48, 6  # 16s per request, 2s overlap at seams
+        batch, overlap = 24, 4  # smaller batches: full row coverage
         for i in range(0, len(frames), batch - overlap):
             chunk = frames[i:i + batch]
             if i and len(chunk) <= overlap:
                 break
-            last_err = None
-            for model, key in attempts:
-                try:
-                    rows.extend(_vision_batch(chunk, glossary, model, key))
-                    last_err = None
-                    break
-                except Exception as e:  # noqa: BLE001 - quota/model/key retry
-                    last_err = e
-            if last_err is not None:
-                raise RuntimeError(f"画面字幕识别失败：{last_err}")
+            rows.extend(_vision_batch_checked(chunk, glossary, attempts))
     segs = _merge_caption_rows(rows, duration)
     if not segs:
         raise RuntimeError(
