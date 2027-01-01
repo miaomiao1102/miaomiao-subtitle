@@ -45,8 +45,13 @@ ONSCREEN_OCR_MIN_CONF = float(os.getenv("ONSCREEN_OCR_MIN_CONF", "0.5"))
 
 SPEECH_MODEL = os.getenv("SPEECH_MODEL", "video")
 GOOGLE_PROJECT = os.getenv("GOOGLE_PROJECT", "tokyo-vpn-519422")
-SPEECH_V2_REGION = os.getenv("SPEECH_V2_REGION", "us-central1")
-SPEECH_V2_MODEL = os.getenv("SPEECH_V2_MODEL", "chirp_2")
+# chirp_3（抗噪+说话人分离）只在 us/eu 等多区域有，旧的 us-central1
+# 是 chirp_2 的区域；adapters 会按模型自动映射，这里默认 us。
+SPEECH_V2_REGION = os.getenv("SPEECH_V2_REGION", "us")
+SPEECH_V2_MODEL = os.getenv("SPEECH_V2_MODEL", "chirp_3")
+# 说话人分离开关（chirp_3 / V1 均支持，ko-KR 在名单内，不另收费）
+DIARIZATION = os.getenv("DIARIZATION", "1").lower() not in ("0", "false", "off")
+MAX_SPEAKERS = int(os.getenv("MAX_SPEAKERS", "8"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
 MAX_DURATION_SEC = int(os.getenv("MAX_DURATION_SEC", "3600"))  # 1 hour
 # Invite code gate: empty = no check (local dev); set in production.

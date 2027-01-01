@@ -11,32 +11,43 @@ def _ts(seconds: float, sep: str) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
 
 
-def _lines(seg: Segment, lang: str) -> list[str]:
+def _lines(seg: Segment, lang: str, multi_speaker: bool = False) -> list[str]:
+    # 多人对话时 SRT/VTT 带说话人标记方便校对；烧进视频的 ASS 不带。
+    prefix = (f"说话人{seg.speaker}：" if multi_speaker
+              and getattr(seg, "speaker", None) is not None else "")
     if lang == "ko":
-        return [seg.ko]
+        return [prefix + seg.ko]
     if lang == "zh":
-        return [seg.zh]
-    return [seg.zh, seg.ko]  # bilingual: Chinese first, Korean below
+        return [prefix + seg.zh]
+    return [prefix + seg.zh, seg.ko]  # bilingual: Chinese first, Korean below
+
+
+def _multi_speaker(segs: list[Segment]) -> bool:
+    return len({s.speaker for s in segs
+                if getattr(s, "speaker", None) is not None}) > 1
 
 
 def to_srt(segs: list[Segment], lang: str = "bilingual") -> str:
     segs = [s for s in segs if getattr(s, "kind", "caption") != "annotation"]
+    multi = _multi_speaker(segs)
     blocks = []
     for i, seg in enumerate(segs, 1):
         blocks.append(
             f"{i}\n{_ts(seg.start, ',')} --> {_ts(seg.end, ',')}\n"
-            + "\n".join(_lines(seg, lang))
+            + "\n".join(_lines(seg, lang, multi))
         )
     return "\n\n".join(blocks) + "\n"
 
 
 def to_vtt(segs: list[Segment], lang: str = "bilingual") -> str:
     blocks = ["WEBVTT"]
-    for seg in [s for s in segs
-                if getattr(s, "kind", "caption") != "annotation"]:
+    caption_segs = [s for s in segs
+                    if getattr(s, "kind", "caption") != "annotation"]
+    multi = _multi_speaker(caption_segs)
+    for seg in caption_segs:
         blocks.append(
             f"{_ts(seg.start, '.')} --> {_ts(seg.end, '.')}\n"
-            + "\n".join(_lines(seg, lang))
+            + "\n".join(_lines(seg, lang, multi))
         )
     return "\n\n".join(blocks) + "\n"
 

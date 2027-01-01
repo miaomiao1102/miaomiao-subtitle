@@ -2295,6 +2295,10 @@
     .badge-refined{background:#fdf0f5;border-color:transparent;color:#e56a9a}
     .badge-mock{background:#fdf6e9!important;border-color:transparent!important;color:#a8740f!important}
     .badge-edited{background:#edf8f1;border-color:transparent;color:#278754}
+    /* 说话人分离标签：柔和色点区分不同说话人 */
+    .badge-speaker{border-color:transparent;font-weight:600}
+    .badge-speaker .spk-dot{width:7px;height:7px;border-radius:50%;flex:none}
+
     .group-tag button{box-shadow:none}
     .group-tag button:hover{background:#e2e5e9}
     .step-item{background:#f2f3f5;border:1px solid transparent;color:#9aa0a8;box-shadow:none}
@@ -3993,6 +3997,7 @@
             refined: Boolean(seg.refined),
             kind: seg.kind || "caption",
             bbox: seg.bbox || null,
+            speaker: (seg.speaker === null || seg.speaker === undefined) ? null : Number(seg.speaker),
             isUserEdited: Boolean(edited)
           };
         });
@@ -4087,6 +4092,7 @@
           return;
         }
 
+        state.multiSpeaker = new Set(state.segments.map((x) => x.speaker).filter((x) => x !== null && x !== undefined)).size > 1;
         const html = state.segments.map((seg, idx) => buildSegmentHtml(seg, idx)).join("");
         dom.subtitleList.innerHTML = html;
         syncActiveSegmentHighlight(true);
@@ -4096,7 +4102,11 @@
       function buildSegmentHtml(seg, idx) {
         const isActive = idx === state.activeSegIndex;
         const isEditing = idx === state.editingIndex;
+        const spkPalette = [["#fdf0f5","#d14d84","#f28bb4"],["#eaf2fd","#3a6fb5","#7aa8dd"],["#e9f7ef","#2e7d57","#6fc79b"],["#f1ecfd","#6a54b8","#a58fe0"],["#fdf3e7","#b06a28","#eda963"],["#e8f6f8","#2a7d8c","#63b8c6"],["#fdeef0","#b03a4b","#e07a8a"],["#eef3e6","#5d7d2e","#9dbb6a"]];
+        const spk = (state.multiSpeaker && seg.speaker !== null && seg.speaker !== undefined)
+          ? spkPalette[(Number(seg.speaker) - 1) % spkPalette.length] : null;
         const badges = [
+          spk ? `<span class="badge badge-speaker" style="background:${spk[0]};color:${spk[1]}"><span class="spk-dot" style="background:${spk[2]}"></span>说话人${seg.speaker}</span>` : "",
           seg.refined ? `<span class="badge badge-refined">✦精翻</span>` : "",
           seg.isUserEdited ? `<span class="badge badge-edited">已手改</span>` : "",
           seg.kind === "annotation" ? `<span class="badge">📌标注</span>` : ""
@@ -4604,7 +4614,7 @@
           const res = await fetch(API_BASE + `/api/jobs/${encodeURIComponent(state.jobId)}/export-video`, {
             method: "POST", headers: inviteHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ ...exportOpts, onscreen: onscreenItems,
-              segments: state.segments.map(s => ({ start:s.start, end:s.end, ko:s.ko, zh:s.zh, kind:s.kind || "caption", bbox:s.bbox || null })) })
+              segments: state.segments.map(s => ({ start:s.start, end:s.end, ko:s.ko, zh:s.zh, kind:s.kind || "caption", bbox:s.bbox || null, speaker:(s.speaker===undefined?null:s.speaker) })) })
           });
           if (!res.ok) throw new Error("HTTP " + res.status);
           clearInterval(exportPollTimer);
@@ -5204,7 +5214,7 @@
           body: JSON.stringify({ ...window.__mmExportOpts,
             time_sec: curTime(),
             segments: (st.segments || []).map(s =>
-              ({ start: s.start, end: s.end, ko: s.ko, zh: s.zh, kind: s.kind || "caption", bbox: s.bbox || null })) })
+              ({ start: s.start, end: s.end, ko: s.ko, zh: s.zh, kind: s.kind || "caption", bbox: s.bbox || null, speaker: (s.speaker===undefined?null:s.speaker) })) })
         });
       if (!res.ok || seq !== burnSeq || (hasVideo() && !video.paused)) return;
       const url = URL.createObjectURL(await res.blob());
@@ -5700,7 +5710,7 @@
     var h=load().filter(function(it){return it.jobId!==st.jobId;});
     h.unshift({jobId:st.jobId,name:(st.selectedFile&&st.selectedFile.name)||"视频",
       fileKey:fileKey(st.selectedFile),thumb:thumbOf(),time:Date.now(),
-      segments:st.segments.map(function(s){return{start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null};})});
+      segments:st.segments.map(function(s){return{start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null,speaker:(s.speaker===undefined?null:s.speaker)};})});
     save(h); render();
   };
   function restore(it,keepVideo){
@@ -5716,7 +5726,7 @@
       if(fn)fn.textContent="历史字幕「"+(it.name||"")+"」· 未选原视频，只看字幕";
     }
     st.jobId=it.jobId; st.usingMock=false;
-    st.segments=it.segments.map(function(s,i){return{id:i,start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null,isUserEdited:false};});
+    st.segments=it.segments.map(function(s,i){return{id:i,start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null,speaker:(s.speaker===undefined?null:s.speaker),isUserEdited:false};});
     if(window.__mmRenderSubtitles)window.__mmRenderSubtitles();
     closePage();
     var btn=document.getElementById("mmEnterWatchBtn");

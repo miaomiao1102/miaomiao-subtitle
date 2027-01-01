@@ -30,6 +30,7 @@ class Segment:
     refined: bool = False  # True once AI refine overwrote zh
     kind: str = "caption"   # caption | annotation （画面标注）
     bbox: dict | None = None  # annotation: {x,y,w,h} ratios of frame
+    speaker: int | None = None  # 说话人分离标签（1 起），无分离时 None
 
 
 
@@ -116,14 +117,24 @@ def _merge_tiny(segs: list[Segment]) -> list[Segment]:
     pending: Segment | None = None
     for seg in segs:
         if pending is not None:
-            seg = Segment(pending.start, seg.end,
-                          (pending.ko + " " + seg.ko).strip())
+            if pending.speaker is not None and seg.speaker is not None \
+                    and pending.speaker != seg.speaker:
+                out.append(pending)  # 不同说话人不合并，碎片也独立成句
+            else:
+                seg = Segment(pending.start, seg.end,
+                              (pending.ko + " " + seg.ko).strip(),
+                              speaker=pending.speaker or seg.speaker)
             pending = None
         if _is_tiny(seg):
-            if out:
+            if out and not (out[-1].speaker is not None
+                            and seg.speaker is not None
+                            and out[-1].speaker != seg.speaker):
                 prev = out[-1]
                 out[-1] = Segment(prev.start, seg.end,
-                                  (prev.ko + " " + seg.ko).strip())
+                                  (prev.ko + " " + seg.ko).strip(),
+                                  speaker=prev.speaker or seg.speaker)
+            elif out:
+                out.append(seg)
             else:
                 pending = seg
         else:
@@ -167,11 +178,35 @@ def _attach_punctuation(words, transcript: str):
     return [tuple(w) for w in out]
 
 
+def _word_speaker(word):
+    return word[3] if len(word) > 3 else None
+
+
+def _cur_speaker(cur):
+    """Majority speaker label of the words in one line."""
+    labels = [s for s in (_word_speaker(w) for w in cur) if s is not None]
+    if not labels:
+        return None
+    return max(set(labels), key=labels.count)
+
+
 def _split_words(words, offset: float) -> list[Segment]:
-    """words: [(text, start, end)] relative to chunk. Cut on sentence
-    punctuation, ~4s duration, or ~22 chars, always at a word boundary."""
+    """words: [(text, start, end, speaker?)] relative to chunk. Cut on
+    sentence punctuation, ~4s duration, ~22 chars, or a speaker change,
+    always at a word boundary."""
     segs, cur = [], []
+
+    def flush():
+        if cur:
+            segs.append(Segment(
+                offset + cur[0][1], offset + cur[-1][2],
+                _join_words([w[0] for w in cur]), speaker=_cur_speaker(cur)))
+
     for word in words:
+        spk, cur_spk = _word_speaker(word), _cur_speaker(cur)
+        if cur and spk is not None and cur_spk is not None and spk != cur_spk:
+            flush()
+            cur = []
         cur.append(word)
         text = _join_words([w[0] for w in cur])
         dur = cur[-1][2] - cur[0][1]
@@ -179,11 +214,9 @@ def _split_words(words, offset: float) -> list[Segment]:
         tail = text.rstrip("\"')）」』")
         if (tail and tail[-1] in _SENT_END) or dur >= _MAX_SEG_SEC \
                 or chars >= _MAX_SEG_CHARS:
-            segs.append(Segment(offset + cur[0][1], offset + cur[-1][2], text))
+            flush()
             cur = []
-    if cur:
-        segs.append(Segment(offset + cur[0][1], offset + cur[-1][2],
-                            _join_words([w[0] for w in cur])))
+    flush()
     return _merge_tiny(segs)
 
 
@@ -225,8 +258,9 @@ def _split_text(text: str, start: float, end: float) -> list[Segment]:
 
 def _segments_from_result(text: str, words, offset: float,
                           chunk_dur: float) -> list[Segment]:
-    """words: [(text, start, end)] relative to chunk, may be empty."""
-    words = [w for w in words if w[0].strip() and w[2] > w[1]]
+    """words: [(text, start, end, speaker?)] relative to chunk, may be empty."""
+    words = [(w[0], w[1], w[2], w[3] if len(w) > 3 else None)
+             for w in words if w[0].strip() and w[2] > w[1]]
     if words:
         return _split_words(_attach_punctuation(words, text), offset)
     return _split_text(text, offset, offset + chunk_dur)
@@ -286,6 +320,11 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float,
             "enableAutomaticPunctuation": True,
             "model": config.SPEECH_MODEL,
             "useEnhanced": True,
+            "diarizationConfig": {
+                "enableSpeakerDiarization": True,
+                "minSpeakerCount": 1,
+                "maxSpeakerCount": config.MAX_SPEAKERS,
+            },
         },
         "audio": {"content": audio_b64},
     }
@@ -301,8 +340,9 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float,
         # Some model/language combos are rejected; retry plainer configs.
         for drop in (("speechContexts",), ("useEnhanced",),
                      ("useEnhanced", "model"),
+                     ("useEnhanced", "model", "diarizationConfig"),
                      ("useEnhanced", "model", "alternativeLanguageCodes",
-                      "speechContexts")):
+                      "speechContexts", "diarizationConfig")):
             cfg = {k: v for k, v in body["config"].items() if k not in drop}
             r = httpx.post(
                 "https://speech.googleapis.com/v1/speech:recognize",
@@ -321,20 +361,53 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float,
             continue
         words = [(w.get("word", ""),
                   float(str(w.get("startTime", "0s")).rstrip("s")),
-                  float(str(w.get("endTime", "0s")).rstrip("s")))
+                  float(str(w.get("endTime", "0s")).rstrip("s")),
+                  int(w["speakerTag"]) if w.get("speakerTag") else None)
                  for w in alt.get("words", [])]
         segs.extend(_segments_from_result(text, words, offset, chunk_dur))
     return segs
 
 
+def _parse_speaker_label(value) -> int | None:
+    """Chirp 3 word speakerLabel: "1", "speaker_1", ... -> 1."""
+    if value is None:
+        return None
+    m = re.search(r"(\d+)", str(value))
+    return int(m.group(1)) if m else None
+
+
+# chirp_3 只在 us/eu 多区域等少数 location 有；旧配置 us-central1 是
+# chirp_2 的区域，配 chirp_3 会直接报错，这里自动映射到 us。
+_CHIRP3_LOCATIONS = {"us", "eu", "asia-northeast1", "asia-southeast1",
+                     "asia-south1", "europe-west2", "europe-west3",
+                     "northamerica-northeast1"}
+
+
+def _v2_location(model: str) -> str:
+    region = (config.SPEECH_V2_REGION or "us").strip()
+    if model == "chirp_3" and region not in _CHIRP3_LOCATIONS:
+        return "us"
+    if model == "chirp_2" and region in ("us", "eu", "global"):
+        return "us-central1"
+    return region
+
+
 def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float,
-                        phrases: list[str] | None = None) -> list[Segment]:
-    """Speech-to-Text V2 (Chirp), much better with noisy background audio."""
+                        phrases: list[str] | None = None,
+                        model: str | None = None) -> list[Segment]:
+    """Speech-to-Text V2. Default chirp_3: 抗噪更好且带说话人分离
+    （chirp_2 不支持 diarization，韩语 ko-KR 在 chirp_3 分离名单内）。"""
     params, headers = _google_auth(config.GOOGLE_SPEECH_API_KEY)
     audio_b64 = base64.b64encode(Path(audio_path).read_bytes()).decode()
-    region = config.SPEECH_V2_REGION
+    model = model or config.SPEECH_V2_MODEL
+    region = _v2_location(model)
     url = (f"https://{region}-speech.googleapis.com/v2/projects/"
            f"{config.GOOGLE_PROJECT}/locations/{region}/recognizers/_:recognize")
+    features = {"enableAutomaticPunctuation": True,
+                "enableWordTimeOffsets": True}
+    if config.DIARIZATION and model == "chirp_3":
+        # 空配置即开启说话人分离（官方文档写法）。
+        features["diarizationConfig"] = {}
     body = {
         "config": {
             "explicitDecodingConfig": {
@@ -343,9 +416,8 @@ def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float,
                 "audioChannelCount": 1,
             },
             "languageCodes": [config.SOURCE_LANGUAGE],
-            "model": config.SPEECH_V2_MODEL,
-            "features": {"enableAutomaticPunctuation": True,
-                         "enableWordTimeOffsets": True},
+            "model": model,
+            "features": features,
         },
         "content": audio_b64,
     }
@@ -354,7 +426,8 @@ def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float,
         body["config"]["adaptation"] = _v2_adaptation(phrases)
     r = httpx.post(url, params=params, headers=headers, json=body, timeout=180)
     if r.status_code >= 400:
-        raise RuntimeError(f"Google Speech V2 {r.status_code}: {r.text[:300]}")
+        raise RuntimeError(
+            f"Google Speech V2 {model} {r.status_code}: {r.text[:300]}")
     segs = []
     for result in r.json().get("results", []):
         alts = result.get("alternatives", [])
@@ -366,67 +439,257 @@ def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float,
         def _t(v):
             return float(str(v).rstrip("s")) if v else 0.0
         words = [(w.get("word", ""), _t(w.get("startOffset")),
-                  _t(w.get("endOffset")))
+                  _t(w.get("endOffset")),
+                  _parse_speaker_label(w.get("speakerLabel")))
                  for w in alts[0].get("words", [])]
         segs.extend(_segments_from_result(text, words, offset, chunk_dur))
     return segs
 
 
+def _speech_seconds(audio_path: str, chunk_dur: float) -> float:
+    """粗估这段音频里有多少秒是人声/响声（ffmpeg silencedetect）。
+    只用来判断识别结果是不是漏了一大截，估不准不影响字幕本身。"""
+    try:
+        out = subprocess.run(
+            ["ffmpeg", "-i", audio_path, "-af",
+             "silencedetect=noise=-38dB:d=0.25", "-f", "null", "-"],
+            capture_output=True, text=True, timeout=120)
+        silent, start = 0.0, None
+        for line in out.stderr.splitlines():
+            m = re.search(r"silence_start:\s*([0-9.]+)", line)
+            if m:
+                start = float(m.group(1))
+            m = re.search(r"silence_end:\s*([0-9.]+)", line)
+            if m and start is not None:
+                silent += max(0.0, float(m.group(1)) - start)
+                start = None
+        if start is not None:
+            silent += max(0.0, chunk_dur - start)
+        return max(0.0, chunk_dur - silent)
+    except Exception:  # noqa: BLE001 - 估算失败就当不知道
+        return 0.0
+
+
+def _coverage(segs: list[Segment]) -> tuple[float, int]:
+    covered = sum(max(0.0, s.end - s.start) for s in segs)
+    chars = sum(len(re.sub(r"\s", "", s.ko)) for s in segs)
+    return covered, chars
+
+
 def _recognize_chunk_any(audio_path: str, offset: float, chunk_dur: float,
                          phrases: list[str] | None = None) -> list[Segment]:
-    try:
-        segs = _recognize_chunk_v2(audio_path, offset, chunk_dur, phrases)
-        if segs:
-            return segs
-    except Exception:
-        pass
+    """识别一段音频，带覆盖检查防漏句。
+
+    以前只要返回任意一句就接受，某段漏了大半也悄悄过去。现在先估
+    人声秒数，结果覆盖太低（或整段为空但明明有人声）就换模型重试：
+    chirp_3+词表 -> chirp_3 无词表 -> chirp_2+词表 -> V1，最后取
+    覆盖最全的那份。正常段只跑一次，不多花钱；只有可疑段才重试。
+    """
+    attempts = [
+        lambda: _recognize_chunk_v2(audio_path, offset, chunk_dur, phrases),
+    ]
     if phrases:
-        # Adaptation rejected/empty for this model+language: retry plain
-        # Chirp before falling back to V1, so biasing never makes it worse.
+        attempts.append(
+            lambda: _recognize_chunk_v2(audio_path, offset, chunk_dur))
+    if config.SPEECH_V2_MODEL != "chirp_2":
+        attempts.append(lambda: _recognize_chunk_v2(
+            audio_path, offset, chunk_dur, phrases, model="chirp_2"))
+    attempts.append(
+        lambda: _recognize_chunk(audio_path, offset, chunk_dur, phrases))
+
+    speech = _speech_seconds(audio_path, chunk_dur)
+    best: list[Segment] | None = None
+    last_error: Exception | None = None
+    for attempt in attempts:
         try:
-            segs = _recognize_chunk_v2(audio_path, offset, chunk_dur)
-            if segs:
-                return segs
-        except Exception:
-            pass
-    return _recognize_chunk(audio_path, offset, chunk_dur, phrases)
+            segs = attempt()
+        except Exception as e:  # noqa: BLE001 - 换下一个模型
+            last_error = e
+            continue
+        if best is None or _coverage(segs) > _coverage(best):
+            best = segs
+        covered, _chars = _coverage(segs)
+        # 结果够全，或这段本来就没什么人声（纯音乐/静音），收工。
+        if segs and (speech <= 2.0 or covered >= 0.35 * speech):
+            return segs
+        if not segs and speech <= 2.0:
+            return segs
+        # 覆盖太低：继续换模型重试，取最全的。
+    if best is not None:
+        return best
+    if last_error is not None:
+        raise last_error
+    return []
+
+
+def _extract_slice(audio_path: str, start: float, dur: float,
+                   dst: str) -> bool:
+    out = subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-ss", str(max(0.0, start)),
+         "-t", str(dur), "-i", audio_path,
+         "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", dst],
+        capture_output=True, text=True, timeout=300)
+    return out.returncode == 0
+
+
+def _remap_chunk_speakers(prev: list[Segment], chunk: list[Segment],
+                          overlap_start: float,
+                          overlap_end: float) -> list[Segment]:
+    """把新一段的说话人编号对齐到全局编号。
+
+    每段单独识别时编号从 1 重新数。靠重叠区里同一时刻的两份字幕
+    投票对齐：重叠区里新段的说话人 X 和旧段的说话人 Y 时间重合
+    最多，就认定 X 就是 Y。没证据时保留原编号（主说话人通常两段
+    都是 1 号），冲突时给新编号，绝不把两个人并成一个。
+    """
+    if not prev or not any(s.speaker is not None for s in chunk):
+        return chunk
+    votes: dict[int, dict[int, float]] = {}
+    for seg in chunk:
+        if seg.speaker is None or seg.end <= overlap_start \
+                or seg.start >= overlap_end:
+            continue
+        for old in prev:
+            if old.speaker is None:
+                continue
+            overlap = min(seg.end, old.end) - max(seg.start, old.start)
+            if overlap > 0.2:
+                votes.setdefault(seg.speaker, {})[old.speaker] = \
+                    votes.setdefault(seg.speaker, {}).get(old.speaker, 0) \
+                    + overlap
+    mapping: dict[int, int] = {}
+    used: set[int] = set()
+    # 票数高的先定，避免弱证据抢走编号。
+    ranked = sorted(
+        ((max(v.values()), local, max(v, key=v.get))
+         for local, v in votes.items()), reverse=True)
+    for _score, local, global_id in ranked:
+        if local not in mapping and global_id not in used:
+            mapping[local] = global_id
+            used.add(global_id)
+    next_id = max([s.speaker or 0 for s in prev] + [0]) + 1
+    for seg in chunk:
+        if seg.speaker is None:
+            continue
+        if seg.speaker not in mapping:
+            if seg.speaker not in used:
+                mapping[seg.speaker] = seg.speaker
+            else:
+                mapping[seg.speaker] = next_id
+                next_id += 1
+            used.add(mapping[seg.speaker])
+        seg.speaker = mapping[seg.speaker]
+    return chunk
+
+
+def _dedupe_overlap(segs: list[Segment]) -> list[Segment]:
+    """重叠分段会把同一句话识别两遍：时间重合大半且文字相近的只留
+    一份（留文字更全的那份，时间取并集）。"""
+    import difflib
+    out: list[Segment] = []
+    for seg in sorted(segs, key=lambda s: (s.start, s.end)):
+        merged = False
+        for i in range(len(out) - 1, max(-1, len(out) - 4), -1):
+            old = out[i]
+            overlap = min(seg.end, old.end) - max(seg.start, old.start)
+            shorter = min(seg.end - seg.start, old.end - old.start)
+            if shorter <= 0 or overlap < 0.5 * shorter:
+                continue
+            a = re.sub(r"\s", "", old.ko)
+            b = re.sub(r"\s", "", seg.ko)
+            if difflib.SequenceMatcher(None, a, b).ratio() < 0.45:
+                continue
+            keep = seg if len(b) > len(a) else old
+            out[i] = Segment(min(old.start, seg.start),
+                             max(old.end, seg.end), keep.ko,
+                             speaker=keep.speaker or old.speaker
+                             or seg.speaker)
+            merged = True
+            break
+        if not merged:
+            out.append(seg)
+    return sorted(out, key=lambda s: s.start)
+
+
+def _fill_gaps(audio_path: str, duration: float, segs: list[Segment],
+               phrases: list[str]) -> list[Segment]:
+    """补漏：字幕之间/开头/结尾有 >5 秒空白、但那段明明有人声的，
+    单独切出来重新识别一遍，把漏掉的句子补回来。"""
+    segs = sorted(segs, key=lambda s: s.start)
+    bounds = [(0.0, segs[0].start)] if segs else [(0.0, duration)]
+    bounds += [(a.end, b.start) for a, b in zip(segs, segs[1:])]
+    if segs:
+        bounds.append((segs[-1].end, duration))
+    gaps = [(a, b) for a, b in bounds if b - a > 5.0]
+    if not gaps:
+        return segs
+    # 最多补 20 个最大的空白，防音乐长段把额度烧光。
+    gaps = sorted(gaps, key=lambda g: g[1] - g[0], reverse=True)[:20]
+    added: list[Segment] = []
+    with tempfile.TemporaryDirectory(prefix="stt-gaps-") as tmp:
+        for idx, (gap_start, gap_end) in enumerate(gaps):
+            pad_start = max(0.0, gap_start - 1.0)
+            slice_dur = min(duration, gap_end + 1.0) - pad_start
+            slice_path = str(Path(tmp) / f"gap-{idx:04d}.wav")
+            if not _extract_slice(audio_path, pad_start, slice_dur,
+                                  slice_path):
+                continue
+            if _speech_seconds(slice_path, slice_dur) <= 1.5:
+                continue  # 真没人声，空白是对的
+            try:
+                found = _recognize_chunk_any(
+                    slice_path, pad_start, slice_dur, phrases)
+            except Exception:  # noqa: BLE001 - 补漏失败不拖垮整单
+                continue
+            for seg in found:
+                center = (seg.start + seg.end) / 2
+                if gap_start - 0.5 <= center <= gap_end + 0.5:
+                    added.append(seg)
+    if not added:
+        return segs
+    added = _remap_chunk_speakers(segs, added, 0.0, duration)
+    return _dedupe_overlap(segs + added)
 
 
 def transcribe_google(audio_path: str, duration: float,
                       glossary: str = "") -> list[Segment]:
     """Google Cloud Speech-to-Text, chunked for long audio.
 
-    Sync recognize caps at ~1 minute, so audio is sliced into 50s chunks
-    with ffmpeg and recognized sequentially; segment times are offset back
-    onto the original timeline. Auth: GOOGLE_SPEECH_API_KEY env, else the
-    VM service-account token from the metadata server.
+    Sync recognize caps at ~1 minute. Audio is sliced into 50s chunks
+    stepping 45s, so neighbouring chunks overlap 5s: a sentence sitting
+    on a boundary is heard whole by one of them, and the overlap lets
+    per-chunk speaker labels be aligned to global ones. Duplicates from
+    the overlap are merged, then silent-looking gaps with real speech
+    are re-recognized to fill missed lines. Auth: GOOGLE_SPEECH_API_KEY
+    env, else the VM service-account token from the metadata server.
     """
     phrases = _glossary_phrases(glossary)
-    chunk_sec = 50.0
+    chunk_sec, step_sec = 50.0, 45.0
     if duration <= chunk_sec:
-        return _merge_tiny(_recognize_chunk_any(
-            audio_path, 0.0, duration, phrases))
+        segs = _recognize_chunk_any(audio_path, 0.0, duration, phrases)
+        segs = _fill_gaps(audio_path, duration, segs, phrases)
+        return _merge_tiny(sorted(segs, key=lambda s: s.start))
     segs: list[Segment] = []
     with tempfile.TemporaryDirectory(prefix="stt-chunks-") as tmp:
-        offset = 0.0
-        idx = 0
+        offset, idx = 0.0, 0
         while offset < duration:
             chunk_path = str(Path(tmp) / f"chunk-{idx:04d}.wav")
-            out = subprocess.run(
-                ["ffmpeg", "-y", "-v", "error", "-ss", str(offset),
-                 "-t", str(chunk_sec), "-i", audio_path,
-                 "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", chunk_path],
-                capture_output=True, text=True, timeout=300,
-            )
-            if out.returncode != 0:
-                raise RuntimeError(f"ffmpeg chunk failed: {out.stderr[-300:]}")
-            segs.extend(_recognize_chunk_any(
-                chunk_path, offset, min(chunk_sec, duration - offset),
-                phrases))
-            offset += chunk_sec
+            this_dur = min(chunk_sec, duration - offset)
+            if not _extract_slice(audio_path, offset, this_dur, chunk_path):
+                raise RuntimeError("ffmpeg chunk failed")
+            chunk_segs = _recognize_chunk_any(
+                chunk_path, offset, this_dur, phrases)
+            if segs and idx > 0:
+                chunk_segs = _remap_chunk_speakers(
+                    segs, chunk_segs, offset, offset + (chunk_sec - step_sec))
+            segs.extend(chunk_segs)
+            segs = _dedupe_overlap(segs)
+            if offset + chunk_sec >= duration:
+                break
+            offset += step_sec
             idx += 1
-    segs.sort(key=lambda s: s.start)
-    return _merge_tiny(segs)
+    segs = _fill_gaps(audio_path, duration, segs, phrases)
+    return _merge_tiny(sorted(segs, key=lambda s: s.start))
 
 
 def transcribe_whisper(audio_path: str, duration: float) -> list[Segment]:
@@ -1085,16 +1348,27 @@ def _refine_prompt(segs: list[Segment], start: int, end: int,
         lines.append(
             "词表（团名/成员名/粉丝名都是专有名词，译名必须统一；听写常把名字听错，要结合上下文判断：只有当那个词在句中位置和语义上确实是人名/团名/粉丝名、且直译会让句子不通顺时，才按词表名字纠正译出（例如「안녕 앤클로 하와야」是自我介绍，하와 应纠正为成员章昊、按昵称自然译「昊」，앤클로 译 ANDCLO）；普通词语即使发音相近也不要乱改成名字）："
             + glossary.strip()[:4000])
+    multi_speaker = len({s.speaker for s in segs
+                         if s.speaker is not None}) > 1
+    if multi_speaker:
+        lines.append(
+            "每条前面的[说话人N]是语音分离出的说话人编号，同一编号是"
+            "同一个人；用它判断谁在介绍谁、谁在自述，译文里不要带"
+            "这个标记。")
+    def _tagged(s):
+        if multi_speaker and s.speaker is not None:
+            return f"[说话人{s.speaker}] {s.ko}"
+        return s.ko
     before = segs[max(0, start - 2):start]
     after = segs[end:end + 2]
     if before:
         lines.append("上文（仅供理解，不要翻译）：")
-        lines += [f"  {s.ko}" for s in before]
+        lines += [f"  {_tagged(s)}" for s in before]
     lines.append("待译字幕：")
-    lines += [f"{i}. {segs[i].ko}" for i in range(start, end)]
+    lines += [f"{i}. {_tagged(segs[i])}" for i in range(start, end)]
     if after:
         lines.append("下文（仅供理解，不要翻译）：")
-        lines += [f"  {s.ko}" for s in after]
+        lines += [f"  {_tagged(s)}" for s in after]
     lines.append(
         '只返回 JSON 数组，不要任何其他文字，格式：[{"i": 编号, "zh": "译文"}, ...]，'
         "编号与待译字幕一一对应，每条都要有。")

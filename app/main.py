@@ -108,7 +108,7 @@ def _probe_duration(path: Path) -> float:
 def _extract_audio(src: Path, dst: Path):
     out = subprocess.run(
         ["ffmpeg", "-y", "-i", str(src), "-vn", "-af",
-         "highpass=f=80,afftdn=nf=-25,dynaudnorm=f=150:g=15",
+         "highpass=f=70,afftdn=nf=-35,dynaudnorm=f=200:g=9",
          "-ac", "1", "-ar", "16000",
          "-c:a", "pcm_s16le", str(dst)],
         capture_output=True, text=True, timeout=600,
@@ -208,6 +208,8 @@ def health():
         "max_upload_mb": config.MAX_UPLOAD_MB,
         "max_duration_sec": config.MAX_DURATION_SEC,
         "source_language": config.SOURCE_LANGUAGE,
+        "speech_model": config.SPEECH_V2_MODEL,
+        "diarization": config.DIARIZATION,
         "invite_required": bool(config.INVITE_CODE),
         "max_concurrent_jobs": config.MAX_CONCURRENT_JOBS,
         "active_jobs": _active_job_count(),
@@ -388,7 +390,8 @@ def _run_export(job_id: str, req: ExportRequest):
         segs = [adapters.Segment(start=float(s["start"]), end=float(s["end"]),
                                  ko=s.get("ko", ""), zh=s.get("zh", ""),
                                  kind=s.get("kind") or "caption",
-                                 bbox=s.get("bbox"))
+                                 bbox=s.get("bbox"),
+                                 speaker=s.get("speaker"))
                 for s in seg_src]
         if not segs:
             raise RuntimeError("no subtitle segments to burn")
