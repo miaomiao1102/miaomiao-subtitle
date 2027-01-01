@@ -7,6 +7,7 @@ pipeline can be tested end to end. Mock output is NOT a real transcription.
 import base64
 import html as html_mod
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -86,6 +87,146 @@ def transcribe_mock(audio_path: str, duration: float) -> list[Segment]:
     return segs
 
 
+# ---------------- Sentence splitting ----------------
+# Chirp often returns a whole paragraph as one result. Split into
+# subtitle-sized lines BEFORE translation so each line is translated,
+# displayed and burned on its own beat.
+_SENT_END = "。！？.!?…"
+_MAX_SEG_SEC = 4.0      # cut a line once it runs this long
+_MAX_SEG_CHARS = 22     # ... or this many non-space characters
+_MIN_SEG_SEC = 0.4      # fragments shorter than this merge into a neighbour
+
+
+def _is_tiny(seg: Segment) -> bool:
+    text = seg.ko.strip()
+    if seg.end - seg.start < _MIN_SEG_SEC:
+        return True
+    return len(text) <= 2 and not any(c in _SENT_END for c in text)
+
+
+def _merge_tiny(segs: list[Segment]) -> list[Segment]:
+    """Merge flicker-short fragments into the previous line (or the next
+    one when the fragment is first)."""
+    out: list[Segment] = []
+    pending: Segment | None = None
+    for seg in segs:
+        if pending is not None:
+            seg = Segment(pending.start, seg.end,
+                          (pending.ko + " " + seg.ko).strip())
+            pending = None
+        if _is_tiny(seg):
+            if out:
+                prev = out[-1]
+                out[-1] = Segment(prev.start, seg.end,
+                                  (prev.ko + " " + seg.ko).strip())
+            else:
+                pending = seg
+        else:
+            out.append(seg)
+    if pending is not None:
+        out.append(pending)
+    return out
+
+
+def _join_words(words: list[str]) -> str:
+    text = ""
+    for w in words:
+        if not text or w[:1] in _SENT_END + ",，、)）」』":
+            text += w
+        else:
+            text += " " + w
+    return text.strip()
+
+
+def _attach_punctuation(words, transcript: str):
+    """Best effort: Chirp word tokens may drop the punctuation that the
+    transcript has. If the two match apart from spaces/punctuation, copy
+    the punctuation back onto the word it follows."""
+    concat = "".join(w[0] for w in words)
+    bounds, pos = [], 0
+    for w in words:
+        pos += len(w[0])
+        bounds.append(pos)
+    out = [list(w) for w in words]
+    j = 0  # index into concat
+    for ch in transcript:
+        if ch.isspace():
+            continue
+        if j < len(concat) and ch == concat[j]:
+            j += 1
+        elif ch in _SENT_END + ",，、" and j > 0:
+            idx = next(i for i, b in enumerate(bounds) if b >= j)
+            out[idx][0] += ch
+        else:
+            return words  # transcript and words diverge; keep words as-is
+    return [tuple(w) for w in out]
+
+
+def _split_words(words, offset: float) -> list[Segment]:
+    """words: [(text, start, end)] relative to chunk. Cut on sentence
+    punctuation, ~4s duration, or ~22 chars, always at a word boundary."""
+    segs, cur = [], []
+    for word in words:
+        cur.append(word)
+        text = _join_words([w[0] for w in cur])
+        dur = cur[-1][2] - cur[0][1]
+        chars = len(re.sub(r"\s", "", text))
+        tail = text.rstrip("\"')）」』")
+        if (tail and tail[-1] in _SENT_END) or dur >= _MAX_SEG_SEC \
+                or chars >= _MAX_SEG_CHARS:
+            segs.append(Segment(offset + cur[0][1], offset + cur[-1][2], text))
+            cur = []
+    if cur:
+        segs.append(Segment(offset + cur[0][1], offset + cur[-1][2],
+                            _join_words([w[0] for w in cur])))
+    return _merge_tiny(segs)
+
+
+def _split_text(text: str, start: float, end: float) -> list[Segment]:
+    """No word offsets: split on punctuation (then length), allocate the
+    segment's time span proportionally to character count."""
+    pieces = [m.group(0).strip() for m in
+              re.finditer(r"[^。！？.!?…]+[。！？.!?…]*", text) if m.group(0).strip()]
+    lines: list[str] = []
+    for piece in pieces:
+        while len(re.sub(r"\s", "", piece)) > _MAX_SEG_CHARS:
+            # cut at the last space/comma within the char budget
+            budget, count, cut = _MAX_SEG_CHARS, 0, -1
+            for i, ch in enumerate(piece):
+                if not ch.isspace():
+                    count += 1
+                if ch in " ,，、" and count <= budget:
+                    cut = i
+                if count > budget:
+                    break
+            if cut <= 0:
+                cut = budget
+            lines.append(piece[:cut].strip(" ,，、"))
+            piece = piece[cut:].strip(" ,，、")
+        if piece:
+            lines.append(piece)
+    if not lines:
+        return []
+    total = sum(max(len(re.sub(r"\s", "", ln)), 1) for ln in lines)
+    span = max(end - start, 0.1 * len(lines))
+    segs, t = [], start
+    for ln in lines:
+        dur = span * max(len(re.sub(r"\s", "", ln)), 1) / total
+        segs.append(Segment(t, t + dur, ln))
+        t += dur
+    segs[-1].end = max(end, segs[-1].start + 0.1)
+    return _merge_tiny(segs)
+
+
+def _segments_from_result(text: str, words, offset: float,
+                          chunk_dur: float) -> list[Segment]:
+    """words: [(text, start, end)] relative to chunk, may be empty."""
+    words = [w for w in words if w[0].strip() and w[2] > w[1]]
+    if words:
+        return _split_words(_attach_punctuation(words, text), offset)
+    return _split_text(text, offset, offset + chunk_dur)
+
+
 def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[Segment]:
     """One sync-recognize call for a <=50s chunk; times shifted by offset."""
     params, headers = _google_auth(config.GOOGLE_SPEECH_API_KEY)
@@ -129,13 +270,11 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[S
         text = alt.get("transcript", "").strip()
         if not text:
             continue
-        words = alt.get("words", [])
-        if words:
-            start = float(words[0]["startTime"].rstrip("s"))
-            end = float(words[-1]["endTime"].rstrip("s"))
-        else:
-            start, end = 0.0, chunk_dur
-        segs.append(Segment(offset + start, offset + end, text))
+        words = [(w.get("word", ""),
+                  float(str(w.get("startTime", "0s")).rstrip("s")),
+                  float(str(w.get("endTime", "0s")).rstrip("s")))
+                 for w in alt.get("words", [])]
+        segs.extend(_segments_from_result(text, words, offset, chunk_dur))
     return segs
 
 
@@ -171,14 +310,12 @@ def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float) -> lis
         text = alts[0].get("transcript", "").strip()
         if not text:
             continue
-        words = alts[0].get("words", [])
         def _t(v):
             return float(str(v).rstrip("s")) if v else 0.0
-        if words:
-            start, end = _t(words[0].get("startOffset")), _t(words[-1].get("endOffset"))
-        else:
-            start, end = 0.0, chunk_dur
-        segs.append(Segment(offset + start, offset + max(end, start + 0.5), text))
+        words = [(w.get("word", ""), _t(w.get("startOffset")),
+                  _t(w.get("endOffset")))
+                 for w in alts[0].get("words", [])]
+        segs.extend(_segments_from_result(text, words, offset, chunk_dur))
     return segs
 
 
@@ -202,7 +339,7 @@ def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
     """
     chunk_sec = 50.0
     if duration <= chunk_sec:
-        return _recognize_chunk_any(audio_path, 0.0, duration)
+        return _merge_tiny(_recognize_chunk_any(audio_path, 0.0, duration))
     segs: list[Segment] = []
     with tempfile.TemporaryDirectory(prefix="stt-chunks-") as tmp:
         offset = 0.0
@@ -222,7 +359,7 @@ def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
             offset += chunk_sec
             idx += 1
     segs.sort(key=lambda s: s.start)
-    return segs
+    return _merge_tiny(segs)
 
 
 def transcribe_whisper(audio_path: str, duration: float) -> list[Segment]:
