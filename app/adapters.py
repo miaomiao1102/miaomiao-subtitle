@@ -28,6 +28,8 @@ class Segment:
     ko: str
     zh: str = ""
     refined: bool = False  # True once AI refine overwrote zh
+    kind: str = "caption"   # caption | annotation （画面标注）
+    bbox: dict | None = None  # annotation: {x,y,w,h} ratios of frame
 
 
 
@@ -490,15 +492,15 @@ _HASH_THRESHOLD = 0.02   # >2% of hash bits flipped vs last kept = change
 _HASH_MAX_GAP = 3.0      # heartbeat: keep a frame at least every 3s
 
 
-def _caption_region_hashes(src: str) -> list[int]:
+def _caption_region_hashes(src: str, full_frame: bool = False) -> list[int]:
     """Perceptual (average) hash of the bottom caption strip, 3fps.
 
     ffmpeg crops the bottom 35%, shrinks to 64x18 gray and streams raw
     bytes; each frame becomes a 1152-bit hash vs its own mean. No image
     library needed. Returns [] on any failure (caller keeps all frames).
     """
-    vf = (f"fps=3,crop=iw:ih*0.35:0:ih*0.65,"
-          f"scale={_HASH_W}:{_HASH_H},format=gray")
+    crop = "" if full_frame else "crop=iw:ih*0.35:0:ih*0.65,"
+    vf = f"fps=3,{crop}scale={_HASH_W}:{_HASH_H},format=gray"
     try:
         out = subprocess.run(
             ["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", vf,
@@ -727,8 +729,13 @@ def _jpeg_size(path: Path):
     return None
 
 
-def _ocr_lines(name: str, engine, path: Path):
-    """[(center_y_ratio, text)] Hangul lines above confidence floor."""
+def _ocr_lines(name: str, engine, path: Path,
+               include_annotations: bool = False):
+    """[(center_y_ratio, text, bbox)] Hangul lines above confidence floor.
+
+    bbox is {x,y,w,h} as frame ratios. By default only caption-zone
+    lines (bottom/top) are kept; include_annotations keeps every
+    Hangul line on screen （综艺标注等） with its position."""
     raw = []
     if name == "paddle":
         result = None
@@ -747,45 +754,125 @@ def _ocr_lines(name: str, engine, path: Path):
             polys = page.get("rec_polys") or page.get("dt_polys") or []
             for j, text in enumerate(texts):
                 poly = polys[j] if j < len(polys) else []
+                xs = [float(p[0]) for p in poly] if len(poly) else []
                 ys = [float(p[1]) for p in poly] if len(poly) else []
-                raw.append((sum(ys) / len(ys) if ys else 0.0,
-                            str(text), float(scores[j])))
+                raw.append((xs, ys, str(text), float(scores[j])))
         else:  # 2.x: [[[x,y],...], (text, conf)]
             for item in page or []:
                 box, (text, conf) = item[0], item[1]
-                ys = [float(p[1]) for p in box]
-                raw.append((sum(ys) / len(ys), str(text), float(conf)))
+                raw.append(([float(p[0]) for p in box],
+                            [float(p[1]) for p in box],
+                            str(text), float(conf)))
     else:  # easyocr readtext -> [(box, text, conf)]
         for box, text, conf in engine.readtext(str(path)):
-            ys = [float(p[1]) for p in box]
-            raw.append((sum(ys) / len(ys), str(text), float(conf)))
+            raw.append(([float(p[0]) for p in box],
+                        [float(p[1]) for p in box], str(text), float(conf)))
     size = _jpeg_size(path)
-    height = size[1] if size else 0
+    width, height = size if size else (0, 0)
     lines = []
-    for cy, text, conf in raw:
+    for xs, ys, text, conf in raw:
         text = text.strip()
         if conf < config.ONSCREEN_OCR_MIN_CONF:
             continue
         if not re.search(r"[\uac00-\ud7a3]", text):
-            continue  # captions are Korean; drop signs/logos/name tags
-        lines.append(((cy / height) if height else 0.8, text))
+            continue  # Korean only; drop signs/logos without Hangul
+        cy = (sum(ys) / len(ys) / height) if ys and height else 0.8
+        bbox = None
+        if xs and ys and width and height:
+            bbox = {"x": round(min(xs) / width, 4),
+                    "y": round(min(ys) / height, 4),
+                    "w": round((max(xs) - min(xs)) / width, 4),
+                    "h": round((max(ys) - min(ys)) / height, 4)}
+        lines.append((cy, text, bbox))
+    if include_annotations:
+        return sorted(lines)
     # Prefer caption zones (bottom strip / top bar) when any line is
     # there; otherwise keep all Hangul lines rather than lose captions.
     zoned = [x for x in lines if x[0] >= 0.55 or x[0] <= 0.18]
     return sorted(zoned or lines)
 
 
-def _local_ocr_rows(frames, name: str) -> list[dict]:
+def _is_caption_zone(cy: float) -> bool:
+    return cy >= 0.55 or cy <= 0.18
+
+
+def _local_ocr_rows(frames, name: str,
+                    include_annotations: bool = False) -> list[dict]:
     engine = _get_ocr_engine(name)
     rows = []
     for t, path in frames:
-        lines = _ocr_lines(name, engine, path)
-        rows.append({"t": t, "ko": " ".join(x[1] for x in lines)})
+        lines = _ocr_lines(name, engine, path, include_annotations)
+        if not include_annotations:
+            rows.append({"t": t, "ko": " ".join(x[1] for x in lines)})
+            continue
+        zoned = [x for x in lines if _is_caption_zone(x[0])]
+        # No caption-zone line: treat all as captions (old behaviour),
+        # otherwise non-zone Hangul lines are annotations with bbox.
+        caption = zoned or lines
+        ann = [x for x in lines if x not in caption] if zoned else []
+        rows.append({"t": t,
+                     "ko": " ".join(x[1] for x in caption),
+                     "annotations": [{"ko": x[1], "bbox": x[2]}
+                                     for x in ann if x[2]]})
     return rows
 
 
+def _merge_annotation_rows(rows: list[dict],
+                           duration: float) -> list[Segment]:
+    """Annotation rows -> kind=annotation segments following the screen.
+
+    Same text near the same bbox across consecutive rows merges; a
+    segment ends at the first row where it is gone (never earlier),
+    or at the video end. bbox is averaged over sightings."""
+    active: list[dict] = []
+    done: list[Segment] = []
+    times = [float(r["t"]) for r in rows]
+    for i, row in enumerate(rows):
+        t = float(row["t"])
+        seen = []
+        for ann in row.get("annotations") or []:
+            ko = str(ann.get("ko", "")).strip()
+            bbox = ann.get("bbox") or {}
+            if not ko or not bbox:
+                continue
+            hit = None
+            for a in active:
+                if a in seen:
+                    continue
+                if (re.sub(r"\s+", "", a["ko"]) == re.sub(r"\s+", "", ko)
+                        and abs(a["bbox"]["x"] - bbox["x"]) < 0.08
+                        and abs(a["bbox"]["y"] - bbox["y"]) < 0.08):
+                    hit = a
+                    break
+            if hit is None:
+                hit = {"start": t, "ko": ko, "bbox": dict(bbox), "_n": 1}
+                active.append(hit)
+            else:
+                n = hit["_n"]
+                for k in ("x", "y", "w", "h"):
+                    hit["bbox"][k] = round(
+                        (hit["bbox"][k] * n + bbox[k]) / (n + 1), 4)
+                hit["_n"] = n + 1
+            seen.append(hit)
+        for a in list(active):
+            if a not in seen:
+                active.remove(a)
+                if t > a["start"]:
+                    done.append(Segment(round(a["start"], 2), round(t, 2),
+                                        a["ko"], kind="annotation",
+                                        bbox=a["bbox"]))
+    end_all = duration or (times[-1] + 1 / 3 if times else 0)
+    for a in active:
+        if end_all > a["start"]:
+            done.append(Segment(round(a["start"], 2),
+                                round(end_all, 2), a["ko"],
+                                kind="annotation", bbox=a["bbox"]))
+    return sorted(done, key=lambda s: (s.start, s.bbox["y"]))
+
+
 def transcribe_onscreen(src: str, duration: float,
-                        glossary: str = "") -> list[Segment]:
+                        glossary: str = "",
+                        include_annotations: bool = False) -> list[Segment]:
     """Segments from the video's own burned-in Korean captions.
 
     Extract 3fps frames -> local caption-strip hash dedup (unchanged
@@ -799,7 +886,8 @@ def transcribe_onscreen(src: str, duration: float,
         return transcribe_mock(src, duration)
     with tempfile.TemporaryDirectory(prefix="onscreen-frames-") as tmp:
         frames = _extract_caption_frames(src, tmp)
-        frames = _dedupe_caption_frames(frames, _caption_region_hashes(src))
+        frames = _dedupe_caption_frames(
+            frames, _caption_region_hashes(src, full_frame=include_annotations))
         cap = 3600  # safety cap after dedup; thin evenly beyond it
         if len(frames) > cap:
             step = len(frames) / cap
@@ -808,8 +896,13 @@ def transcribe_onscreen(src: str, duration: float,
         engine_name = onscreen_ocr_available()
         if engine_name in ("paddle", "easyocr"):
             try:
-                segs = _merge_caption_rows(
-                    _local_ocr_rows(frames, engine_name), duration)
+                ocr_rows = _local_ocr_rows(frames, engine_name,
+                                           include_annotations)
+                segs = _merge_caption_rows(ocr_rows, duration)
+                if include_annotations and segs:
+                    segs = sorted(
+                        segs + _merge_annotation_rows(ocr_rows, duration),
+                        key=lambda s: (s.start, s.kind != "caption"))
             except Exception:  # noqa: BLE001 - fall back to Gemini
                 segs = []
             if segs:

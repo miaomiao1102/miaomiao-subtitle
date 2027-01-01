@@ -2683,6 +2683,12 @@
           <button type="button" class="translate-mode-btn" data-source-mode="onscreen">🖼 画面字幕</button>
           <span class="translate-mode-hint" id="sourceModeHint"></span>
         </div>
+        <div class="translate-mode-row" id="annotationRow">
+          <span class="translate-mode-label">画面标注</span>
+          <label class="switch"><input id="includeAnnotationsToggle" type="checkbox">
+            <span class="track"></span></label>
+          <span class="translate-mode-hint">连标注一起翻（综艺标注中文自动标在韩文底下，画面字幕时生效）</span>
+        </div>
 
         <div class="upload-actions">
           <span id="uploadStatusText" class="status-note">就绪：支持本地预览与自动降级演示</span>
@@ -3877,6 +3883,7 @@
             fd.append("translate_mode", window.__mmTranslateMode ? window.__mmTranslateMode() : "ai");
             fd.append("ai_provider", window.__mmAiProvider ? window.__mmAiProvider() : "gemini");
             fd.append("source_mode", window.__mmSourceMode ? window.__mmSourceMode() : "listen");
+            fd.append("include_annotations", document.getElementById("includeAnnotationsToggle")?.checked ? "1" : "0");
 
             const res = await fetch(API_BASE + "/api/jobs", { method: "POST", headers: inviteHeaders(), body: fd });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -3954,6 +3961,8 @@
             ko: seg.ko || "",
             zh: edited ? old.zh : (seg.zh || ""),
             refined: Boolean(seg.refined),
+            kind: seg.kind || "caption",
+            bbox: seg.bbox || null,
             isUserEdited: Boolean(edited)
           };
         });
@@ -4058,7 +4067,8 @@
         const isEditing = idx === state.editingIndex;
         const badges = [
           seg.refined ? `<span class="badge badge-refined">✦精翻</span>` : "",
-          seg.isUserEdited ? `<span class="badge badge-edited">已手改</span>` : ""
+          seg.isUserEdited ? `<span class="badge badge-edited">已手改</span>` : "",
+          seg.kind === "annotation" ? `<span class="badge">📌标注</span>` : ""
         ].join("");
 
         const zhBlock = isEditing
@@ -4563,7 +4573,7 @@
           const res = await fetch(API_BASE + `/api/jobs/${encodeURIComponent(state.jobId)}/export-video`, {
             method: "POST", headers: inviteHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ ...exportOpts, onscreen: onscreenItems,
-              segments: state.segments.map(s => ({ start:s.start, end:s.end, ko:s.ko, zh:s.zh })) })
+              segments: state.segments.map(s => ({ start:s.start, end:s.end, ko:s.ko, zh:s.zh, kind:s.kind || "caption", bbox:s.bbox || null })) })
           });
           if (!res.ok) throw new Error("HTTP " + res.status);
           clearInterval(exportPollTimer);
@@ -5163,7 +5173,7 @@
           body: JSON.stringify({ ...window.__mmExportOpts,
             time_sec: curTime(),
             segments: (st.segments || []).map(s =>
-              ({ start: s.start, end: s.end, ko: s.ko, zh: s.zh })) })
+              ({ start: s.start, end: s.end, ko: s.ko, zh: s.zh, kind: s.kind || "caption", bbox: s.bbox || null })) })
         });
       if (!res.ok || seq !== burnSeq || (hasVideo() && !video.paused)) return;
       const url = URL.createObjectURL(await res.blob());
@@ -5566,6 +5576,9 @@
       try{ var saved=localStorage.getItem(LS);
            if(saved==="listen"||saved==="onscreen") mode=saved; }catch(_){}
       window.__mmSourceMode=function(){ return mode; };
+      var ann=document.getElementById("includeAnnotationsToggle");
+      if(ann){ try{ ann.checked=localStorage.getItem("miaomiao.annotations")==="1"; }catch(_){}
+        ann.addEventListener("change",function(){ try{localStorage.setItem("miaomiao.annotations",ann.checked?"1":"0");}catch(_){} }); }
       function render(){
         document.querySelectorAll("[data-source-mode]").forEach(function(b){
           b.classList.toggle("is-active", b.getAttribute("data-source-mode")===mode);
@@ -5605,7 +5618,7 @@
     var st=window.__mmState; if(!st||!st.segments||!st.segments.length||st.usingMock) return;
     var h=load().filter(function(it){return it.jobId!==st.jobId;});
     h.unshift({jobId:st.jobId,name:(st.selectedFile&&st.selectedFile.name)||"视频",
-      time:Date.now(),segments:st.segments.map(function(s){return{start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined};})});
+      time:Date.now(),segments:st.segments.map(function(s){return{start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null};})});
     try{localStorage.setItem(LS,JSON.stringify(h.slice(0,20)));}catch(_){}
     render();
   };
@@ -5614,7 +5627,7 @@
     var it=load()[Number(b.dataset.i)]; if(!it) return;
     var st=window.__mmState; if(!st) return;
     st.jobId=it.jobId; st.usingMock=false;
-    st.segments=it.segments.map(function(s,i){return{id:i,start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,isUserEdited:false};});
+    st.segments=it.segments.map(function(s,i){return{id:i,start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null,isUserEdited:false};});
     var btn=document.getElementById("mmEnterWatchBtn");
     if(btn){btn.classList.add("is-ready");btn.click();}
   });

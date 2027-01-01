@@ -20,6 +20,7 @@ def _lines(seg: Segment, lang: str) -> list[str]:
 
 
 def to_srt(segs: list[Segment], lang: str = "bilingual") -> str:
+    segs = [s for s in segs if getattr(s, "kind", "caption") != "annotation"]
     blocks = []
     for i, seg in enumerate(segs, 1):
         blocks.append(
@@ -31,7 +32,8 @@ def to_srt(segs: list[Segment], lang: str = "bilingual") -> str:
 
 def to_vtt(segs: list[Segment], lang: str = "bilingual") -> str:
     blocks = ["WEBVTT"]
-    for seg in segs:
+    for seg in [s for s in segs
+                if getattr(s, "kind", "caption") != "annotation"]:
         blocks.append(
             f"{_ts(seg.start, '.')} --> {_ts(seg.end, '.')}\n"
             + "\n".join(_lines(seg, lang))
@@ -335,6 +337,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if cust else 1.3
     events = []
     for seg in segs:
+        if getattr(seg, "kind", "caption") == "annotation":
+            # 中文自动标在原韩文标注底下 (bbox ratios -> ASS pos).
+            zh = _ass_escape(seg.zh)
+            bbox = seg.bbox or {}
+            if not zh or lang == "ko" or not bbox:
+                continue
+            cx = round((float(bbox.get("x", 0))
+                        + float(bbox.get("w", 0)) / 2) * width)
+            below = round((float(bbox.get("y", 0))
+                           + float(bbox.get("h", 0))) * height) + 4
+            below = min(below, height - 8)
+            events.append(
+                f"Dialogue: 1,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"
+                f"Onscreen,,0,0,0,,{{\\an8\\pos({cx},{below})}}{zh}")
+            continue
         if lang == "ko":
             text = _ass_escape(seg.ko)
         elif lang == "zh":

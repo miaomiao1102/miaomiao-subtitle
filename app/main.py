@@ -133,7 +133,10 @@ def _process(job_id: str, src: Path):
             _set_job(job_id, progress=45, stage="onscreen_ocr",
                      transcribe_provider=adapters.onscreen_ocr_available(),
                      source_mode_effective="onscreen")
-            segs = adapters.transcribe_onscreen(str(src), duration, glossary)
+            segs = adapters.transcribe_onscreen(
+                str(src), duration, glossary,
+                include_annotations=bool(
+                    _jobs.get(job_id, {}).get("include_annotations")))
             _set_job(job_id,
                      transcribe_provider=adapters.last_onscreen_provider)
         else:
@@ -217,6 +220,7 @@ async def create_job(file: UploadFile = File(...),
                      translate_mode: str | None = Form(None),
                      ai_provider: str | None = Form(None),
                      source_mode: str | None = Form(None),
+                     include_annotations: str | None = Form(None),
                      invite_code: str | None = Form(None),
                      x_invite_code: str | None = Header(None)):
     _check_invite(x_invite_code, invite_code)
@@ -249,6 +253,8 @@ async def create_job(file: UploadFile = File(...),
             "translate_mode": "ai" if translate_mode == "ai" else "mt",
             "ai_provider": ai_provider if ai_provider in ("gemini", "qwen") else "gemini",
             "source_mode": source_mode if source_mode in ("listen", "onscreen") else "listen",
+            "include_annotations": str(include_annotations).lower()
+                in ("1", "true", "on", "yes"),
         }
         _save_jobs()
     threading.Thread(target=_process, args=(job_id, src), daemon=True).start()
@@ -380,7 +386,9 @@ def _run_export(job_id: str, req: ExportRequest):
             src = hits[0]
         seg_src = req.segments or job.get("segments") or []
         segs = [adapters.Segment(start=float(s["start"]), end=float(s["end"]),
-                                 ko=s.get("ko", ""), zh=s.get("zh", ""))
+                                 ko=s.get("ko", ""), zh=s.get("zh", ""),
+                                 kind=s.get("kind") or "caption",
+                                 bbox=s.get("bbox"))
                 for s in seg_src]
         if not segs:
             raise RuntimeError("no subtitle segments to burn")
@@ -535,9 +543,13 @@ def preview_frame(job_id: str, req: PreviewFrameRequest,
     def _dist(sg):
         return 0.0 if sg["start"] <= t < sg["end"] else min(
             abs(t - sg["start"]), abs(t - sg["end"]))
-    chosen = min(seg_src, key=_dist)
+    captions = [s for s in seg_src if s.get("kind") != "annotation"] or seg_src
+    chosen = min(captions, key=_dist)
+    ann_at_t = [s for s in seg_src if s.get("kind") == "annotation"
+                and float(s.get("start", 0)) - 0.5 <= t
+                <= float(s.get("end", 0)) + 0.5]
     cache_key = hashlib.sha256(json.dumps(
-        {"job": job_id, "t": round(t, 2), "seg": chosen,
+        {"job": job_id, "t": round(t, 2), "seg": chosen, "ann": ann_at_t,
          "req": req.model_dump(exclude={"segments", "onscreen"})},
         sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
     config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -569,6 +581,11 @@ def preview_frame(job_id: str, req: PreviewFrameRequest,
         # onscreen labels overlapping t) so they are visible at 0.
         seg = adapters.Segment(start=-1.0, end=2.0,
                                ko=chosen.get("ko", ""), zh=chosen.get("zh", ""))
+        ann_segs = [adapters.Segment(
+            start=float(a.get("start", 0)) - t,
+            end=float(a.get("end", 0)) - t, ko=a.get("ko", ""),
+            zh=a.get("zh", ""), kind="annotation", bbox=a.get("bbox"))
+            for a in ann_at_t]
         onscreen = None
         if req.include_onscreen:
             items = req.onscreen if req.onscreen is not None else job.get("onscreen")
@@ -579,7 +596,7 @@ def preview_frame(job_id: str, req: PreviewFrameRequest,
                             if float(it.get("start", 0)) - 0.5 <= t
                             <= float(it.get("end", 0)) + 0.5] or None
         ass_path = config.OUTPUT_DIR / f"preview-{cache_key}.ass"
-        ass_path.write_text(to_ass([seg], req.lang, req.font_size,
+        ass_path.write_text(to_ass([seg] + ann_segs, req.lang, req.font_size,
                                    req.position, out_w, out_h, req.style,
                                    req.font, req.weight, onscreen=onscreen,
                                    custom=req.custom,
