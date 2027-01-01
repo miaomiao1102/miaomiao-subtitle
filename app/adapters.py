@@ -477,7 +477,8 @@ def _coverage(segs: list[Segment]) -> tuple[float, int]:
 
 
 def _recognize_chunk_any(audio_path: str, offset: float, chunk_dur: float,
-                         phrases: list[str] | None = None) -> list[Segment]:
+                         phrases: list[str] | None = None,
+                         force_all: bool = False) -> list[Segment]:
     """识别一段音频，带覆盖检查防漏句。
 
     以前只要返回任意一句就接受，某段漏了大半也悄悄过去。现在先估
@@ -500,15 +501,24 @@ def _recognize_chunk_any(audio_path: str, offset: float, chunk_dur: float,
     speech = _speech_seconds(audio_path, chunk_dur)
     best: list[Segment] | None = None
     last_error: Exception | None = None
-    for attempt in attempts:
+    for i, attempt in enumerate(attempts):
         try:
             segs = attempt()
         except Exception as e:  # noqa: BLE001 - 换下一个模型
+            print(f"[stt] offset={offset:.1f} attempt{i} error: {e}",
+                  flush=True)
             last_error = e
             continue
-        if best is None or _coverage(segs) > _coverage(best):
+        # 取文字最多的那份（覆盖秒数会被拉长的假时间戳骗）。
+        if best is None or (_coverage(segs)[1], _coverage(segs)[0]) \
+                > (_coverage(best)[1], _coverage(best)[0]):
             best = segs
-        covered, _chars = _coverage(segs)
+        covered, chars = _coverage(segs)
+        print(f"[stt] offset={offset:.1f} dur={chunk_dur:.1f} "
+              f"speech={speech:.1f} attempt{i} segs={len(segs)} "
+              f"covered={covered:.1f} chars={chars}", flush=True)
+        if force_all:
+            continue  # 可疑段：所有模型都听一遍，取文字最多的
         # 结果够全，或这段本来就没什么人声（纯音乐/静音），收工。
         if segs and (speech <= 2.0 or covered >= 0.35 * speech):
             return segs
@@ -523,12 +533,14 @@ def _recognize_chunk_any(audio_path: str, offset: float, chunk_dur: float,
 
 
 def _extract_slice(audio_path: str, start: float, dur: float,
-                   dst: str) -> bool:
-    out = subprocess.run(
-        ["ffmpeg", "-y", "-v", "error", "-ss", str(max(0.0, start)),
-         "-t", str(dur), "-i", audio_path,
-         "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", dst],
-        capture_output=True, text=True, timeout=300)
+                   dst: str, boost: bool = False) -> bool:
+    cmd = ["ffmpeg", "-y", "-v", "error", "-ss", str(max(0.0, start)),
+           "-t", str(dur), "-i", audio_path]
+    if boost:
+        # 小声人声补听：动态拉平+放大，让耳语/远处问话浮出来。
+        cmd += ["-af", "dynaudnorm=f=150:g=21,volume=1.8"]
+    cmd += ["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", dst]
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     return out.returncode == 0
 
 
@@ -611,44 +623,88 @@ def _dedupe_overlap(segs: list[Segment]) -> list[Segment]:
     return sorted(out, key=lambda s: s.start)
 
 
-def _fill_gaps(audio_path: str, duration: float, segs: list[Segment],
-               phrases: list[str]) -> list[Segment]:
-    """补漏：字幕之间/开头/结尾有 >5 秒空白、但那段明明有人声的，
-    单独切出来重新识别一遍，把漏掉的句子补回来。"""
-    segs = sorted(segs, key=lambda s: s.start)
+def _suspicious_spans(duration: float,
+                      segs: list[Segment]) -> list[tuple[float, float, int]]:
+    """找出疑似漏句的时间段：(start, end, replace_index)。
+
+    replace_index >= 0 表示这段本身是一句被拉长的稀疏字幕（如 12 秒
+    只有一句短句，里面的小声问话被吞了），补听找到更全的结果时
+    替换掉它；-1 表示纯空白段，补听结果直接加入。
+    """
+    segs = sorted(segs, key=lambda x: x.start)
+    spans: list[tuple[float, float, int]] = []
     bounds = [(0.0, segs[0].start)] if segs else [(0.0, duration)]
     bounds += [(a.end, b.start) for a, b in zip(segs, segs[1:])]
     if segs:
         bounds.append((segs[-1].end, duration))
-    gaps = [(a, b) for a, b in bounds if b - a > 5.0]
-    if not gaps:
+    for a, b in bounds:
+        if b - a > 3.0:
+            spans.append((a, b, -1))
+    for i, seg in enumerate(segs):
+        dur = seg.end - seg.start
+        chars = len(re.sub(r"\s", "", seg.ko))
+        if dur > 5.0 and chars < 1.5 * dur:
+            spans.append((seg.start, seg.end, i))
+    return spans
+
+
+def _fill_gaps(audio_path: str, duration: float, segs: list[Segment],
+               phrases: list[str]) -> list[Segment]:
+    """补漏：>3 秒空白段、和被拉长的稀疏句（长时长少字，里面藏着
+    小声人声），切出来放大音量、所有模型都重听一遍取文字最多的，
+    把漏掉的句子补回来。"""
+    segs = sorted(segs, key=lambda x: x.start)
+    spans = _suspicious_spans(duration, segs)
+    if not spans:
         return segs
-    # 最多补 20 个最大的空白，防音乐长段把额度烧光。
-    gaps = sorted(gaps, key=lambda g: g[1] - g[0], reverse=True)[:20]
+    # 最多补 20 个最长的可疑段，防音乐长段把额度烧光。
+    spans = sorted(spans, key=lambda g: g[1] - g[0], reverse=True)[:20]
+    print(f"[stt] relisten spans: "
+          f"{[(round(a, 1), round(b, 1), i) for a, b, i in spans]}",
+          flush=True)
     added: list[Segment] = []
+    replace_idx: set[int] = set()
     with tempfile.TemporaryDirectory(prefix="stt-gaps-") as tmp:
-        for idx, (gap_start, gap_end) in enumerate(gaps):
+        for idx, (gap_start, gap_end, repl) in enumerate(spans):
             pad_start = max(0.0, gap_start - 1.0)
             slice_dur = min(duration, gap_end + 1.0) - pad_start
             slice_path = str(Path(tmp) / f"gap-{idx:04d}.wav")
             if not _extract_slice(audio_path, pad_start, slice_dur,
-                                  slice_path):
+                                  slice_path, boost=True):
                 continue
-            if _speech_seconds(slice_path, slice_dur) <= 1.5:
+            if repl < 0 and _speech_seconds(slice_path, slice_dur) <= 1.0:
                 continue  # 真没人声，空白是对的
             try:
                 found = _recognize_chunk_any(
-                    slice_path, pad_start, slice_dur, phrases)
+                    slice_path, pad_start, slice_dur, phrases,
+                    force_all=True)
             except Exception:  # noqa: BLE001 - 补漏失败不拖垮整单
                 continue
-            for seg in found:
-                center = (seg.start + seg.end) / 2
-                if gap_start - 0.5 <= center <= gap_end + 0.5:
-                    added.append(seg)
+            kept = [seg for seg in found
+                    if gap_start - 0.5 <= (seg.start + seg.end) / 2
+                    <= gap_end + 0.5]
+            if repl >= 0:
+                old_chars = len(re.sub(r"\s", "", segs[repl].ko))
+                new_chars = sum(len(re.sub(r"\s", "", x.ko)) for x in kept)
+                if kept and new_chars > old_chars:
+                    replace_idx.add(repl)
+                    added.extend(kept)
+                    print(f"[stt] relisten {gap_start:.1f}-{gap_end:.1f} "
+                          f"replaced sparse seg: {old_chars}->{new_chars} "
+                          f"chars, {len(kept)} segs", flush=True)
+                else:
+                    print(f"[stt] relisten {gap_start:.1f}-{gap_end:.1f} "
+                          f"no better result ({new_chars} vs {old_chars})",
+                          flush=True)
+            elif kept:
+                added.extend(kept)
+                print(f"[stt] relisten gap {gap_start:.1f}-{gap_end:.1f} "
+                      f"found {len(kept)} segs", flush=True)
     if not added:
         return segs
-    added = _remap_chunk_speakers(segs, added, 0.0, duration)
-    return _dedupe_overlap(segs + added)
+    base = [seg for i, seg in enumerate(segs) if i not in replace_idx]
+    added = _remap_chunk_speakers(base, added, 0.0, duration)
+    return _dedupe_overlap(base + added)
 
 
 def transcribe_google(audio_path: str, duration: float,
