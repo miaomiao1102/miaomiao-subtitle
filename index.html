@@ -2996,9 +2996,29 @@
       /* =========================================================
          全局状态
          ========================================================= */
+
+      const API_BASE = "https://miaomiao-subtitle-api.miaomiao-media.workers.dev";
+      function getInviteCode() {
+        let code = "";
+        try { code = localStorage.getItem("inviteCode") || ""; } catch (_) {}
+        if (!code && state.inviteRequired) {
+          code = (window.prompt("请输入邀请码") || "").trim();
+          if (code) { try { localStorage.setItem("inviteCode", code); } catch (_) {} }
+        }
+        return code;
+      }
+      function inviteHeaders(extra) {
+        const headers = Object.assign({}, extra || {});
+        let code = "";
+        try { code = localStorage.getItem("inviteCode") || ""; } catch (_) {}
+        if (code) headers["X-Invite-Code"] = code;
+        return headers;
+      }
+
       const state = {
         activeModule: "video",
         backendHealthy: false,
+        inviteRequired: false,
         usingMock: false,
 
         // 模块一状态
@@ -3333,9 +3353,10 @@
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 1600);
         try {
-          const res = await fetch("/api/health", { signal: controller.signal });
+          const res = await fetch(API_BASE + "/api/health", { signal: controller.signal });
           clearTimeout(timer);
           if (res.ok) {
+            try { const h = await res.json(); state.inviteRequired = !!h.invite_required; } catch (_) {}
             state.backendHealthy = true;
             dom.apiHealthBadge.textContent = "后端在线";
             dom.apiHealthBadge.className = "health-pill is-online";
@@ -3536,9 +3557,11 @@
           try {
             const fd = new FormData();
             fd.append("file", state.selectedFile);
+            const inviteCode = getInviteCode();
+            if (inviteCode) fd.append("invite_code", inviteCode);
             if (glossary) fd.append("glossary", glossary);
 
-            const res = await fetch("/api/jobs", { method: "POST", body: fd });
+            const res = await fetch(API_BASE + "/api/jobs", { method: "POST", headers: inviteHeaders(), body: fd });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             if (!data || !data.id) throw new Error("响应缺少 job id");
@@ -3567,7 +3590,7 @@
       function startBackendPolling(jobId) {
         state.pollTimer = setInterval(async () => {
           try {
-            const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+            const res = await fetch(API_BASE + `/api/jobs/${encodeURIComponent(jobId)}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const job = await res.json();
 
@@ -3971,7 +3994,7 @@
 
         // 若是真实后端任务且无本地手改，直接走后端下载接口
         if (!state.usingMock && state.jobId && !hasEdits) {
-          const url = `/api/jobs/${encodeURIComponent(state.jobId)}/subtitles?format=${format}&lang=${state.langMode}&download=true`;
+          const url = API_BASE + `/api/jobs/${encodeURIComponent(state.jobId)}/subtitles?format=${format}&lang=${state.langMode}&download=true`;
           window.open(url, "_blank");
           showToast(`已请求后端导出 ${format.toUpperCase()}`);
           return;
@@ -4147,7 +4170,7 @@
         for (let n = 0; n < 30; n++) {
           try {
             const r = await (await fetch(
-              `/api/jobs/${encodeURIComponent(state.jobId)}/onscreen`)).json();
+              API_BASE + `/api/jobs/${encodeURIComponent(state.jobId)}/onscreen`)).json();
             if (r.status === "done") { onscreenItems = r.onscreen || [];
               renderOnscreenList(); return; }
             if (r.status === "failed") { onscreenItems = [];
@@ -4182,7 +4205,7 @@
         if (e.target === dom.exportPanelMask) dom.exportCancelBtn.click();
       });
       dom.exportDownloadBtn.addEventListener("click", () => {
-        window.open(`/api/jobs/${encodeURIComponent(state.jobId)}/export-video/download`, "_blank");
+        window.open(API_BASE + `/api/jobs/${encodeURIComponent(state.jobId)}/export-video/download`, "_blank");
       });
       dom.exportConfirmBtn.addEventListener("click", async () => {
         dom.exportConfirmBtn.disabled = true;
@@ -4203,8 +4226,8 @@
         }
         try {
           setExportUI(1, "正在提交导出任务…", false);
-          const res = await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/export-video`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
+          const res = await fetch(API_BASE + `/api/jobs/${encodeURIComponent(state.jobId)}/export-video`, {
+            method: "POST", headers: inviteHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ ...exportOpts, onscreen: onscreenItems,
               segments: state.segments.map(s => ({ start:s.start, end:s.end, ko:s.ko, zh:s.zh })) })
           });
@@ -4212,7 +4235,7 @@
           clearInterval(exportPollTimer);
           exportPollTimer = setInterval(async () => {
             try {
-              const st = await (await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/export-video/status`)).json();
+              const st = await (await fetch(API_BASE + `/api/jobs/${encodeURIComponent(state.jobId)}/export-video/status`)).json();
               if (st.status === "done") {
                 clearInterval(exportPollTimer);
                 setExportUI(100, "导出完成，点下载保存视频", true);

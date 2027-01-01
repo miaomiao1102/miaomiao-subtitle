@@ -4,6 +4,7 @@ Flow: upload video -> ffmpeg extract audio -> transcribe (ko) ->
 translate (zh) -> bilingual SRT/VTT. UI is a bare placeholder;
 the real UI will be built separately against API.md.
 """
+import hmac
 import json
 import shutil
 import subprocess
@@ -13,14 +14,25 @@ import uuid
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from . import adapters, config, onscreen as onscreen_mod
 from .subtitles import to_ass, to_srt, to_vtt, validate_custom
 
-app = FastAPI(title="Korean Subtitle Site API", version="0.1.0")
+app = FastAPI(title="Miaomiao Subtitle API", version="0.2.0")
+
+# Frontend lives on GitHub Pages; local preview files send Origin: null.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://miaomiao1102.github.io", "null"],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
+)
 
 JOBS_FILE = config.DATA_DIR / "jobs.json"
 _jobs: dict = {}
@@ -42,6 +54,37 @@ def _load_jobs():
 
 
 _load_jobs()
+
+
+def _check_invite(header_code: str | None, form_code: str | None = None):
+    """Invite gate: only enforced when INVITE_CODE is set in env."""
+    if not config.INVITE_CODE:
+        return
+    given = header_code or form_code or ""
+    if not hmac.compare_digest(given, config.INVITE_CODE):
+        raise HTTPException(403, "invite code required or incorrect")
+
+
+def _active_job_count() -> int:
+    with _lock:
+        return sum(1 for j in _jobs.values()
+                   if j.get("status") in ("queued", "processing"))
+
+
+def _cleanup_old_files():
+    """Delete upload/output files older than JOB_RETENTION_HOURS."""
+    cutoff = time.time() - config.JOB_RETENTION_HOURS * 3600
+    for folder in (config.UPLOAD_DIR, config.OUTPUT_DIR):
+        if not folder.exists():
+            continue
+        for f in folder.iterdir():
+            try:
+                if f.is_file() and f.stat().st_mtime < cutoff:
+                    f.unlink()
+            except OSError:
+                pass
+
+_cleanup_old_files()
 
 
 def _set_job(job_id: str, **fields):
@@ -112,11 +155,21 @@ def health():
         or config.TRANSLATE_PROVIDER == "mock",
         "max_upload_mb": config.MAX_UPLOAD_MB,
         "max_duration_sec": config.MAX_DURATION_SEC,
+        "source_language": config.SOURCE_LANGUAGE,
+        "invite_required": bool(config.INVITE_CODE),
+        "max_concurrent_jobs": config.MAX_CONCURRENT_JOBS,
+        "active_jobs": _active_job_count(),
     }
 
 
 @app.post("/api/jobs", status_code=202)
-async def create_job(file: UploadFile = File(...)):
+async def create_job(file: UploadFile = File(...),
+                     invite_code: str | None = Form(None),
+                     x_invite_code: str | None = Header(None)):
+    _check_invite(x_invite_code, invite_code)
+    _cleanup_old_files()
+    if _active_job_count() >= config.MAX_CONCURRENT_JOBS:
+        raise HTTPException(429, "too many jobs processing, try again later")
     ext = Path(file.filename or "").suffix.lower()
     if ext not in config.ALLOWED_EXTENSIONS:
         raise HTTPException(400, f"unsupported file type: {ext or '(none)'}")
@@ -131,6 +184,9 @@ async def create_job(file: UploadFile = File(...)):
                 src.unlink(missing_ok=True)
                 raise HTTPException(413, f"file too large > {config.MAX_UPLOAD_MB}MB")
             f.write(chunk)
+    if _active_job_count() >= config.MAX_CONCURRENT_JOBS:
+        src.unlink(missing_ok=True)
+        raise HTTPException(429, "too many jobs processing, try again later")
     with _lock:
         _jobs[job_id] = {
             "id": job_id, "filename": file.filename, "size_bytes": size,
@@ -317,7 +373,9 @@ def _run_export(job_id: str, req: ExportRequest):
 
 
 @app.post("/api/jobs/{job_id}/export-video", status_code=202)
-def export_video(job_id: str, req: ExportRequest):
+def export_video(job_id: str, req: ExportRequest,
+                 x_invite_code: str | None = Header(None)):
+    _check_invite(x_invite_code)
     job = _jobs.get(job_id)
     if not job:
         raise HTTPException(404, "job not found")

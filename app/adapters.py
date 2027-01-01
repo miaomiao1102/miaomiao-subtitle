@@ -5,9 +5,13 @@ use the mock providers: they return clearly-labelled sample data so the full
 pipeline can be tested end to end. Mock output is NOT a real transcription.
 """
 import base64
+import html as html_mod
 import json
 import subprocess
+import tempfile
+import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 
@@ -21,6 +25,42 @@ class Segment:
     ko: str
     zh: str = ""
 
+
+
+# ---------------- Google auth (API key env, else VM service account) ----------------
+
+_METADATA_TOKEN_URL = (
+    "http://metadata.google.internal/computeMetadata/v1/"
+    "instance/service-accounts/default/token"
+)
+_token_cache = {"value": "", "expires_at": 0.0}
+
+
+def _metadata_access_token() -> str:
+    """OAuth token from the GCP VM metadata server (no key on disk)."""
+    now = time.time()
+    if _token_cache["value"] and _token_cache["expires_at"] - 60 > now:
+        return _token_cache["value"]
+    r = httpx.get(_METADATA_TOKEN_URL,
+                  headers={"Metadata-Flavor": "Google"}, timeout=5)
+    r.raise_for_status()
+    data = r.json()
+    _token_cache["value"] = data["access_token"]
+    _token_cache["expires_at"] = now + float(data.get("expires_in", 3600))
+    return _token_cache["value"]
+
+
+def _google_auth(api_key: str):
+    """Return (params, headers): env API key first, else metadata token."""
+    if api_key:
+        return {"key": api_key}, {}
+    try:
+        token = _metadata_access_token()
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(
+            "no Google API key in env and metadata token unavailable "
+            f"(not on a GCP VM?): {e}") from e
+    return {}, {"Authorization": f"Bearer {token}"}
 
 # ---------------- Transcription ----------------
 
@@ -46,22 +86,18 @@ def transcribe_mock(audio_path: str, duration: float) -> list[Segment]:
     return segs
 
 
-def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
-    """Google Cloud Speech-to-Text (sync recognize, <= ~1 min audio).
-
-    Longer audio needs async recognize with a GCS URI; see README.
-    Key from env GOOGLE_SPEECH_API_KEY only.
-    """
-    if not config.GOOGLE_SPEECH_API_KEY:
-        raise RuntimeError("GOOGLE_SPEECH_API_KEY not set")
-    if duration > 55:
-        raise RuntimeError("Google sync STT limited to ~55s; use async+GCS for longer (see README)")
-    audio_b64 = base64.b64encode(open(audio_path, "rb").read()).decode()
+def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[Segment]:
+    """One sync-recognize call for a <=50s chunk; times shifted by offset."""
+    params, headers = _google_auth(config.GOOGLE_SPEECH_API_KEY)
+    audio_b64 = base64.b64encode(Path(audio_path).read_bytes()).decode()
+    alt_langs = [c for c in config.ALTERNATIVE_LANGUAGES
+                 if c != config.SOURCE_LANGUAGE][:3]
     body = {
         "config": {
             "encoding": "LINEAR16",
             "sampleRateHertz": 16000,
-            "languageCode": "ko-KR",
+            "languageCode": config.SOURCE_LANGUAGE,
+            "alternativeLanguageCodes": alt_langs,
             "enableWordTimeOffsets": True,
             "enableAutomaticPunctuation": True,
         },
@@ -69,20 +105,55 @@ def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
     }
     r = httpx.post(
         "https://speech.googleapis.com/v1/speech:recognize",
-        params={"key": config.GOOGLE_SPEECH_API_KEY},
-        json=body, timeout=120,
+        params=params, headers=headers, json=body, timeout=180,
     )
     r.raise_for_status()
     segs = []
     for result in r.json().get("results", []):
         alt = result["alternatives"][0]
+        text = alt.get("transcript", "").strip()
+        if not text:
+            continue
         words = alt.get("words", [])
         if words:
             start = float(words[0]["startTime"].rstrip("s"))
             end = float(words[-1]["endTime"].rstrip("s"))
         else:
-            start, end = 0.0, duration
-        segs.append(Segment(start, end, alt["transcript"].strip()))
+            start, end = 0.0, chunk_dur
+        segs.append(Segment(offset + start, offset + end, text))
+    return segs
+
+
+def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
+    """Google Cloud Speech-to-Text, chunked for long audio.
+
+    Sync recognize caps at ~1 minute, so audio is sliced into 50s chunks
+    with ffmpeg and recognized sequentially; segment times are offset back
+    onto the original timeline. Auth: GOOGLE_SPEECH_API_KEY env, else the
+    VM service-account token from the metadata server.
+    """
+    chunk_sec = 50.0
+    if duration <= chunk_sec:
+        return _recognize_chunk(audio_path, 0.0, duration)
+    segs: list[Segment] = []
+    with tempfile.TemporaryDirectory(prefix="stt-chunks-") as tmp:
+        offset = 0.0
+        idx = 0
+        while offset < duration:
+            chunk_path = str(Path(tmp) / f"chunk-{idx:04d}.wav")
+            out = subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-ss", str(offset),
+                 "-t", str(chunk_sec), "-i", audio_path,
+                 "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", chunk_path],
+                capture_output=True, text=True, timeout=300,
+            )
+            if out.returncode != 0:
+                raise RuntimeError(f"ffmpeg chunk failed: {out.stderr[-300:]}")
+            segs.extend(_recognize_chunk(
+                chunk_path, offset, min(chunk_sec, duration - offset)))
+            offset += chunk_sec
+            idx += 1
+    segs.sort(key=lambda s: s.start)
     return segs
 
 
@@ -178,8 +249,45 @@ def translate_gemini(segs: list[Segment]) -> list[Segment]:
     return segs
 
 
+
+def translate_google(segs: list[Segment]) -> list[Segment]:
+    """Google Cloud Translation v2 -> zh-CN, batched.
+
+    Source language is left unset so the API auto-detects (ko/ja/en/th...).
+    Auth: GOOGLE_TRANSLATE_API_KEY env, else metadata-server token.
+    """
+    params, headers = _google_auth(config.GOOGLE_TRANSLATE_API_KEY)
+    lines = [s.ko for s in segs]
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        batch, chars = [], 0
+        while i + len(batch) < len(lines) and len(batch) < 50 \
+                and chars + len(lines[i + len(batch)]) <= 10000:
+            batch.append(lines[i + len(batch)])
+            chars += len(batch[-1])
+        if not batch:  # single over-long line: send it alone
+            batch = [lines[i]]
+        r = httpx.post(
+            "https://translation.googleapis.com/language/translate/v2",
+            params=params, headers=headers,
+            json={"q": batch, "target": "zh-CN", "format": "text"},
+            timeout=120,
+        )
+        r.raise_for_status()
+        translations = r.json()["data"]["translations"]
+        out.extend(html_mod.unescape(t["translatedText"])
+                   for t in translations)
+        i += len(batch)
+    for s, zh in zip(segs, out):
+        s.zh = zh
+    return segs
+
+
 def translate(segs: list[Segment]) -> list[Segment]:
     provider = config.TRANSLATE_PROVIDER
+    if provider == "google":
+        return translate_google(segs)
     if provider == "qwen":
         return translate_qwen(segs)
     if provider == "gemini":
