@@ -456,16 +456,15 @@ def transcribe(audio_path: str, duration: float,
 # ---------------- On-screen captions source (画面字幕) ----------------
 
 def _extract_caption_frames(src: str, tmp: str) -> list[tuple[float, Path]]:
-    """~1fps frames, scene-change deduped, with their timestamps.
+    """3fps frames with timestamps; every frame kept.
 
-    fps=1 first (one candidate per second), then keep only frames whose
-    scene score vs the previous frame passes the threshold, so a static
-    caption held for 5s is sent to the vision model once. Timestamps
-    come from the showinfo filter (pts_time per kept frame).
+    Captions can appear/disappear inside a second and a caption swap is
+    too small an image change for scene detection, so no dedup: the
+    empty frames are what tell us a caption disappeared. Timestamps
+    come from the showinfo filter (pts_time per frame).
     """
     pattern = str(Path(tmp) / "f-%05d.jpg")
-    vf = ("fps=1,scale=768:-2,"
-          "select='eq(n\\,0)+gt(scene\\,0.06)',showinfo")
+    vf = "fps=3,scale=768:-2,showinfo"
     out = subprocess.run(
         ["ffmpeg", "-y", "-v", "info", "-i", src, "-vf", vf,
          "-fps_mode", "vfr", "-q:v", "5", pattern],
@@ -479,7 +478,7 @@ def _extract_caption_frames(src: str, tmp: str) -> list[tuple[float, Path]]:
     if len(times) < len(files):
         times += [float(i) for i in range(len(times), len(files))]
     frames = list(zip(times, files))
-    cap = 720  # bound vision requests on very long / busy videos
+    cap = 3600  # ~20min at 3fps; longer videos thin out evenly
     if len(frames) > cap:
         step = len(frames) / cap
         frames = [frames[int(i * step)] for i in range(cap)]
@@ -490,20 +489,19 @@ def _vision_batch(frames: list[tuple[float, Path]], glossary: str,
                   model: str, api_key: str) -> list[dict]:
     """One Gemini vision call over a batch of timestamped frames."""
     prompt = (
-        "下面是视频每秒抽的画面帧，每帧前标了时间 t=秒。视频本身带韩文字幕，"
-        "请只认画面里的字幕行（底部/顶部字幕条里的韩语台词），忽略招牌、"
-        "水印、界面按钮和纯人名标签。同一句字幕在多帧出现时合并成一条："
-        "start=首次出现帧的时间，end=最后出现帧的时间+1。字幕原文照抄韩语，"
+        "下面是视频每1/3秒抽的画面帧，每帧前标了时间 t=秒。视频本身带韩文字幕，"
+        "请逐帧报告：只认画面里的字幕行（底部/顶部字幕条里的韩语台词），忽略招牌、"
+        "水印、界面按钮和纯人名标签。每一帧都要报一条，包括没有字幕的帧（ko填空字符串），"
+        "短暂出现一帧的字幕也不能漏。字幕原文照抄韩语，"
         "不要翻译、不要改写、不要补没出现的字。")
     if glossary.strip():
         prompt += ("词表（团名/成员名/粉丝名，拼写按词表纠正）："
                    + glossary.strip()[:2000])
     prompt += ('只返回 JSON 数组，不要其他文字，格式：'
-               '[{"start": 秒, "end": 秒, "ko": "韩文字幕"}]；'
-               "这批帧里没有字幕就返回 []。")
+               '[{"t": 秒, "ko": "韩文字幕或空字符串"}]，帧数与输入一致。')
     parts: list[dict] = [{"text": prompt}]
     for t, path in frames:
-        parts.append({"text": f"t={t:.0f}s"})
+        parts.append({"text": f"t={t:.2f}s"})
         parts.append({"inlineData": {
             "mimeType": "image/jpeg",
             "data": base64.b64encode(path.read_bytes()).decode()}})
@@ -523,36 +521,62 @@ def _vision_batch(frames: list[tuple[float, Path]], glossary: str,
     out = []
     for row in rows if isinstance(rows, list) else []:
         ko = str(row.get("ko", "")).strip()
-        if not ko:
-            continue
-        start = float(row.get("start", 0) or 0)
-        end = float(row.get("end", start + 2) or start + 2)
-        out.append({"start": start, "end": max(end, start + 0.8), "ko": ko})
+        if "t" in row:
+            out.append({"t": float(row.get("t") or 0), "ko": ko})
+        elif ko:  # tolerate old start/end shape
+            out.append({"t": float(row.get("start", 0) or 0), "ko": ko})
     return out
 
 
 def _merge_caption_rows(rows: list[dict], duration: float) -> list[Segment]:
-    rows.sort(key=lambda r: (r["start"], r["end"]))
-    segs: list[Segment] = []
+    """Per-frame caption rows -> segments that follow the screen exactly.
+
+    Consecutive frames with the same caption merge; a segment ends at
+    the first frame where the caption changed or disappeared (never
+    earlier), or at the video end. One-frame captions are kept.
+    """
+    by_t: dict[float, str] = {}
     for row in rows:
-        start = min(max(0.0, row["start"]), duration)
-        end = min(max(row["end"], start + 0.8), duration + 1.0)
-        norm = re.sub(r"\s+", "", row["ko"])
-        if segs and re.sub(r"\s+", "", segs[-1].ko) == norm \
-                and start - segs[-1].end <= 2.5:
-            segs[-1].end = max(segs[-1].end, end)
+        t = round(float(row["t"]), 2)
+        ko = str(row.get("ko", "")).strip()
+        if t not in by_t or (ko and not by_t[t]):
+            by_t[t] = ko
+    times = sorted(by_t)
+    if not times:
+        return []
+    gaps = [b - a for a, b in zip(times, times[1:]) if b > a]
+    interval = min(gaps) if gaps else 1 / 3
+    segs: list[Segment] = []
+    run_start = None
+    run_ko = ""
+    prev_t = None
+    for t in times:
+        ko = by_t[t]
+        same = (run_start is not None and ko
+                and re.sub(r"\s+", "", ko) == re.sub(r"\s+", "", run_ko)
+                and prev_t is not None and t - prev_t <= interval * 2.5)
+        if same:
+            prev_t = t
             continue
-        if segs and start < segs[-1].end:
-            segs[-1].end = max(segs[-1].start + 0.4, start)
-        segs.append(Segment(round(start, 2), round(end, 2), row["ko"]))
-    return [s for s in segs if s.end > s.start]
+        if run_start is not None:
+            segs.append(Segment(round(run_start, 2), round(t, 2), run_ko))
+            run_start = None
+        if ko:
+            run_start, run_ko = t, ko
+        prev_t = t
+    if run_start is not None:
+        end = min(duration, (prev_t or run_start) + interval) \
+            if duration else (prev_t or run_start) + interval
+        segs.append(Segment(round(run_start, 2),
+                            round(max(end, run_start + interval), 2), run_ko))
+    return [s for s in segs if s.end > s.start and s.ko.strip()]
 
 
 def transcribe_onscreen(src: str, duration: float,
                         glossary: str = "") -> list[Segment]:
     """Segments from the video's own burned-in Korean captions.
 
-    Extract ~1fps deduped frames -> Gemini vision reads caption lines
+    Extract 3fps frames -> Gemini vision reads caption lines
     with timestamps -> same Segment shape as listen mode; translation
     afterwards goes through the normal pipeline in main._process.
     """
@@ -569,9 +593,11 @@ def transcribe_onscreen(src: str, duration: float,
     with tempfile.TemporaryDirectory(prefix="onscreen-frames-") as tmp:
         frames = _extract_caption_frames(src, tmp)
         rows: list[dict] = []
-        batch = 24  # ~24s of captions per vision request
-        for i in range(0, len(frames), batch):
+        batch, overlap = 48, 6  # 16s per request, 2s overlap at seams
+        for i in range(0, len(frames), batch - overlap):
             chunk = frames[i:i + batch]
+            if i and len(chunk) <= overlap:
+                break
             last_err = None
             for model, key in attempts:
                 try:
