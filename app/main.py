@@ -131,9 +131,29 @@ def _process(job_id: str, src: Path):
                  transcribe_provider=config.TRANSCRIBE_PROVIDER)
         segs = adapters.transcribe(str(audio), duration)
 
-        _set_job(job_id, progress=75, stage="translate",
-                 translate_provider=config.TRANSLATE_PROVIDER)
-        segs = adapters.translate(segs)
+        mode = _jobs.get(job_id, {}).get("translate_mode", "mt")
+        glossary = _jobs.get(job_id, {}).get("glossary", "")
+        if mode == "ai" and adapters.refine_enabled():
+            _set_job(job_id, progress=70, stage="translate",
+                     translate_provider="gemini-ai",
+                     refine_model=config.GEMINI_MODEL,
+                     translate_mode_effective="ai")
+            def _ai_progress(done, total):
+                _set_job(job_id, progress=70 + int(27 * done / max(total, 1)),
+                         segments=[asdict(s) for s in segs])
+            try:
+                n = adapters.ai_translate(segs, glossary,
+                                          on_progress=_ai_progress)
+            except Exception:  # noqa: BLE001 - AI must not fail the job
+                n = 0
+                adapters._mt_fallback([s for s in segs if not s.zh])
+            _set_job(job_id, refined_count=n)
+        else:
+            # mt mode, or ai requested but no key: machine translation.
+            _set_job(job_id, progress=70, stage="translate",
+                     translate_provider=config.TRANSLATE_PROVIDER,
+                     translate_mode_effective="mt")
+            segs = adapters.translate(segs)
 
         seg_dicts = [asdict(s) for s in segs]
         (config.OUTPUT_DIR / f"{job_id}.json").write_text(
@@ -153,6 +173,9 @@ def health():
         "ok": True,
         "transcribe_provider": config.TRANSCRIBE_PROVIDER,
         "translate_provider": config.TRANSLATE_PROVIDER,
+        "refine_provider": config.REFINE_PROVIDER
+        if adapters.refine_enabled() else "off",
+        "ai_translate_available": adapters.refine_enabled(),
         "mock_mode": config.TRANSCRIBE_PROVIDER == "mock"
         or config.TRANSLATE_PROVIDER == "mock",
         "max_upload_mb": config.MAX_UPLOAD_MB,
@@ -166,6 +189,8 @@ def health():
 
 @app.post("/api/jobs", status_code=202)
 async def create_job(file: UploadFile = File(...),
+                     glossary: str | None = Form(None),
+                     translate_mode: str | None = Form(None),
                      invite_code: str | None = Form(None),
                      x_invite_code: str | None = Header(None)):
     _check_invite(x_invite_code, invite_code)
@@ -194,6 +219,8 @@ async def create_job(file: UploadFile = File(...),
             "id": job_id, "filename": file.filename, "size_bytes": size,
             "status": "queued", "progress": 0, "stage": "queued", "src_path": str(src),
             "created_at": time.time(),
+            "glossary": (glossary or "")[:4000],
+            "translate_mode": "ai" if translate_mode == "ai" else "mt",
         }
         _save_jobs()
     threading.Thread(target=_process, args=(job_id, src), daemon=True).start()

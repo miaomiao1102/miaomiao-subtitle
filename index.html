@@ -2549,7 +2549,17 @@
       .mm-watch-layout .player-frame{--player-max-h:calc(100dvh - 190px)}
       .mm-watch-layout .subtitle-section{flex:1 1 auto;min-width:0;margin:54px 12px calc(10px + var(--safe-bottom,0px)) 0}
     }
-  </style>
+  
+    /* 翻译方式选择：机翻 / AI翻译 */
+    .translate-mode-row{display:flex;align-items:center;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
+    .translate-mode-label{font-size:13px;color:#b06a86;font-weight:600}
+    .translate-mode-btn{border:none;cursor:pointer;padding:8px 18px;border-radius:999px;
+      background:#fdf0f5;color:#c2547e;font-size:14px;font-weight:600;
+      box-shadow:0 2px 8px rgba(236,120,165,.18);transition:all .18s}
+    .translate-mode-btn.is-active{background:linear-gradient(135deg,#f78fb8,#ec6fa5);color:#fff;
+      box-shadow:0 4px 14px rgba(236,111,165,.4)}
+    .translate-mode-hint{font-size:12px;color:#c9a3b4}
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -2595,6 +2605,13 @@
           class="glossary-input"
           placeholder="手动补充词（选填，如：泡泡, 签售, 某个昵称）"
         />
+        <div class="translate-mode-row" id="translateModeRow">
+          <span class="translate-mode-label">翻译方式</span>
+          <button type="button" class="translate-mode-btn" data-translate-mode="ai">✦ AI翻译</button>
+          <button type="button" class="translate-mode-btn" data-translate-mode="mt">机翻</button>
+          <span class="translate-mode-hint" id="translateModeHint"></span>
+        </div>
+
 
         <div class="upload-actions">
           <span id="uploadStatusText" class="status-note">就绪：支持本地预览与自动降级演示</span>
@@ -2711,7 +2728,7 @@
       <section class="subtitle-section">
         <div class="subtitle-list-wrap">
           <div id="subtitleList" class="subtitle-list lang-bilingual">
-            <div class="subtitle-empty">暂无字幕。点击上方「开始出字」即可生成机翻并逐句进行 AI 精翻。</div>
+            <div class="subtitle-empty">暂无字幕。点击上方「开始出字」即可生成字幕（翻译方式可选机翻 / AI翻译）。</div>
           </div>
         </div>
         <button id="backToCurrentBtn" type="button" class="floating-jump-btn is-hidden">回到最新</button>
@@ -3544,7 +3561,7 @@
           const res = await fetch(API_BASE + "/api/health", { signal: controller.signal });
           clearTimeout(timer);
           if (res.ok) {
-            try { const h = await res.json(); state.inviteRequired = !!h.invite_required; } catch (_) {}
+            try { const h = await res.json(); state.inviteRequired = !!h.invite_required; window.__mmAiAvailable = !!h.ai_translate_available; if(window.__mmRenderTranslateMode) window.__mmRenderTranslateMode(); } catch (_) {}
             state.backendHealthy = true;
             dom.apiHealthBadge.textContent = "后端在线";
             dom.apiHealthBadge.className = "health-pill is-online";
@@ -3750,6 +3767,7 @@
             const inviteCode = getInviteCode();
             if (inviteCode) fd.append("invite_code", inviteCode);
             if (glossary) fd.append("glossary", glossary);
+            fd.append("translate_mode", window.__mmTranslateMode ? window.__mmTranslateMode() : "ai");
 
             const res = await fetch(API_BASE + "/api/jobs", { method: "POST", headers: inviteHeaders(), body: fd });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -3823,7 +3841,7 @@
             end: Number(seg.end) || (Number(seg.start) || 0) + 3,
             ko: seg.ko || "",
             zh: edited ? old.zh : (seg.zh || ""),
-            refined: Boolean(seg.refined || (markRefined && !edited)),
+            refined: Boolean(seg.refined),
             isUserEdited: Boolean(edited)
           };
         });
@@ -3912,7 +3930,7 @@
          ========================================================= */
       function renderSubtitleList() {
         if (!state.segments.length) {
-          dom.subtitleList.innerHTML = `<div class="subtitle-empty">暂无字幕。点击上方「开始出字」即可生成机翻并逐句进行 AI 精翻。</div>`;
+          dom.subtitleList.innerHTML = `<div class="subtitle-empty">暂无字幕。点击上方「开始出字」即可生成字幕（翻译方式可选机翻 / AI翻译）。</div>`;
           return;
         }
 
@@ -5169,5 +5187,34 @@
   syncToExportOpts();
 })();
 </script>
+<script>
+    /* 翻译方式：机翻 / AI翻译，默认 AI，localStorage 记住 */
+    (function(){
+      var LS="miaomiao.translateMode";
+      var mode="ai";
+      try{ var saved=localStorage.getItem(LS); if(saved==="ai"||saved==="mt") mode=saved; }catch(_){}
+      window.__mmTranslateMode=function(){ return mode; };
+      window.__mmAiAvailable=null;
+      function render(){
+        document.querySelectorAll("[data-translate-mode]").forEach(function(b){
+          b.classList.toggle("is-active", b.getAttribute("data-translate-mode")===mode);
+        });
+        var hint=document.getElementById("translateModeHint");
+        if(hint){
+          hint.textContent = (mode==="ai" && window.__mmAiAvailable===false)
+            ? "后端未开 AI，将自动机翻" : (mode==="ai" ? "直接 AI 翻原文，质量更好" : "谷歌机翻，快");
+        }
+      }
+      window.__mmRenderTranslateMode=render;
+      document.querySelectorAll("[data-translate-mode]").forEach(function(b){
+        b.addEventListener("click",function(){
+          mode=b.getAttribute("data-translate-mode");
+          try{ localStorage.setItem(LS,mode); }catch(_){}
+          render();
+        });
+      });
+      render();
+    })();
+
 </body>
 </html>

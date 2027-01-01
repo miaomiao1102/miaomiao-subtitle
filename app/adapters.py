@@ -25,6 +25,7 @@ class Segment:
     end: float
     ko: str
     zh: str = ""
+    refined: bool = False  # True once AI refine overwrote zh
 
 
 
@@ -498,3 +499,151 @@ def translate(segs: list[Segment]) -> list[Segment]:
     if provider == "gemini":
         return translate_gemini(segs)
     return translate_mock(segs)
+
+
+# ---------------- AI translation (Gemini) ----------------
+# User picks 机翻 (MT) or AI翻译 before starting. AI mode translates
+# the Korean original directly in context batches; a failed batch
+# falls back to machine translation for that batch only.
+
+def refine_enabled() -> bool:
+    return config.REFINE_PROVIDER == "gemini" and bool(config.GEMINI_API_KEY)
+
+
+def _refine_prompt(segs: list[Segment], start: int, end: int,
+                   glossary: str = "") -> str:
+    """Prompt for segs[start:end], with 2 lines of context on each side
+    (context is for understanding only, not to be translated)."""
+    lines = [
+        "你是专业韩中字幕翻译。把下面编号的韩语字幕逐条精翻成简体中文。",
+        "要求：口语自然，像真人字幕组；结合上下文判断说话人——路人/旁人介绍某人用「这是…」，本人自述才用「我是…」；"
+        "保留语气、玩笑和粉丝梗，不要直译腔；译文要短，适合字幕一行显示；不要增删原意，不要解释。",
+    ]
+    if glossary.strip():
+        lines.append(
+            "词表（团名/成员名/粉丝用语，译名必须统一，听写有误时按词表纠正）："
+            + glossary.strip()[:4000])
+    before = segs[max(0, start - 2):start]
+    after = segs[end:end + 2]
+    if before:
+        lines.append("上文（仅供理解，不要翻译）：")
+        lines += [f"  {s.ko}" for s in before]
+    lines.append("待译字幕：")
+    lines += [f"{i}. {segs[i].ko}" for i in range(start, end)]
+    if after:
+        lines.append("下文（仅供理解，不要翻译）：")
+        lines += [f"  {s.ko}" for s in after]
+    lines.append(
+        '只返回 JSON 数组，不要任何其他文字，格式：[{"i": 编号, "zh": "译文"}, ...]，'
+        "编号与待译字幕一一对应，每条都要有。")
+    return "\n".join(lines)
+
+
+def _parse_refine_json(text: str, valid: set[int]) -> dict[int, str]:
+    """Parse Gemini's JSON array reply; tolerate code fences / stray text."""
+    text = text.strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    lo, hi = text.find("["), text.rfind("]")
+    if lo < 0 or hi <= lo:
+        raise ValueError("no JSON array in refine reply")
+    rows = json.loads(text[lo:hi + 1])
+    out: dict[int, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            i = int(row.get("i"))
+        except (TypeError, ValueError):
+            continue
+        zh = str(row.get("zh") or "").strip()
+        if i in valid and zh:
+            out[i] = zh
+    if not out:
+        raise ValueError("refine reply had no usable rows")
+    return out
+
+
+def _refine_batch_gemini(segs: list[Segment], start: int, end: int,
+                         glossary: str, model: str = "") -> dict[int, str]:
+    r = httpx.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model or config.GEMINI_MODEL}:generateContent",
+        headers={"x-goog-api-key": config.GEMINI_API_KEY},
+        json={
+            "contents": [{"parts": [{"text": _refine_prompt(
+                segs, start, end, glossary)}]}],
+            "generationConfig": {
+                "temperature": 0.3,
+                "responseMimeType": "application/json",
+            },
+        },
+        timeout=config.REFINE_TIMEOUT_SEC,
+    )
+    r.raise_for_status()
+    text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    return _parse_refine_json(text, set(range(start, end)))
+
+
+def _mt_fallback(batch_segs: list[Segment]):
+    """Machine-translate one batch as fallback for a failed AI batch."""
+    provider = config.TRANSLATE_PROVIDER
+    try:
+        if provider == "google":
+            translate_google(batch_segs)
+        elif provider == "qwen":
+            translate_qwen(batch_segs)
+        elif provider == "gemini":
+            translate_google(batch_segs)
+        else:
+            translate_mock(batch_segs)
+    except Exception:  # noqa: BLE001 - leave zh empty rather than fail job
+        pass
+
+
+def ai_translate(segs: list[Segment], glossary: str = "",
+                 on_progress=None) -> int:
+    """AI-translate ko -> zh directly (no machine translation first),
+    ~40 lines per batch with context. A failed batch falls back to
+    machine translation for that batch only. Returns AI-translated count.
+    Never raises."""
+    total_chars = sum(len(s.ko) for s in segs)
+    if not segs or total_chars > config.REFINE_MAX_CHARS:
+        _mt_fallback(segs)
+        return 0
+    done = 0
+    batch = max(1, config.REFINE_BATCH_SIZE)
+    for start in range(0, len(segs), batch):
+        end = min(start + batch, len(segs))
+        try:
+            out = _refine_batch_gemini(segs, start, end, glossary)
+        except Exception:  # noqa: BLE001 - timeout/429/bad JSON
+            out = {}
+            # Free-tier daily quota on the main model is tiny (20/day);
+            # retry once on the Lite model (500/day) before MT fallback.
+            try:
+                out = _refine_batch_gemini(
+                    segs, start, end, glossary,
+                    model=config.GEMINI_FALLBACK_MODEL)
+            except Exception:  # noqa: BLE001
+                out = {}
+        missing = [segs[i] for i in range(start, end) if i not in out]
+        if missing:
+            _mt_fallback(missing)
+        for i, zh in out.items():
+            segs[i].zh = zh
+            segs[i].refined = True
+            done += 1
+        if on_progress:
+            try:
+                on_progress(end, len(segs))
+            except Exception:  # noqa: BLE001
+                pass
+    return done
+
+
+def refine(segs: list[Segment], glossary: str = "",
+           on_progress=None) -> int:
+    """Back-compat alias for ai_translate."""
+    if not refine_enabled():
+        return 0
+    return ai_translate(segs, glossary, on_progress)

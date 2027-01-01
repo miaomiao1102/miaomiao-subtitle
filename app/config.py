@@ -24,7 +24,14 @@ QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
 QWEN_BASE_URL = os.getenv("QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
 QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen-flash")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
+# AI refine after machine translation: gemini | off.
+# Auto-off when GEMINI_API_KEY is empty.
+REFINE_PROVIDER = os.getenv("REFINE_PROVIDER", "gemini").lower()
+REFINE_BATCH_SIZE = int(os.getenv("REFINE_BATCH_SIZE", "100"))
+REFINE_MAX_CHARS = int(os.getenv("REFINE_MAX_CHARS", "200000"))
+REFINE_TIMEOUT_SEC = float(os.getenv("REFINE_TIMEOUT_SEC", "60"))
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 # On-screen OCR: auto (tesseract kor if installed, else mock) | tesseract | mock
 OCR_PROVIDER = os.getenv("OCR_PROVIDER", "auto").lower()
