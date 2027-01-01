@@ -5755,5 +5755,31 @@
   render();
 })();
 </script>
+<!-- mm-slider-guard -->
+<style>
+#mmFontSize,#mmFontWeight,#mmOutlineWidth,#mmShadowStrength,#mmBoxOpacity{touch-action:pan-y}
+</style>
+<script>
+(function(){
+  var ids=["mmFontSize","mmFontWeight","mmOutlineWidth","mmShadowStrength","mmBoxOpacity"];
+  ids.forEach(function(id){
+    var el=document.getElementById(id); if(!el||el.__mmGuard)return; el.__mmGuard=true;
+    function nearThumb(e){
+      var r=el.getBoundingClientRect(), thumb=18, rad=thumb/2;
+      var min=parseFloat(el.min||0), max=parseFloat(el.max||100), val=parseFloat(el.value||min);
+      var ratio=max>min?(val-min)/(max-min):0;
+      var cx=r.left+rad+ratio*Math.max(0,r.width-thumb);
+      var cy=r.top+r.height/2;
+      return Math.abs(e.clientX-cx)<=24 && Math.abs(e.clientY-cy)<=24;
+    }
+    el.addEventListener("pointerdown",function(e){
+      if(!nearThumb(e)){e.preventDefault();e.stopPropagation();}
+    },true);
+    el.addEventListener("click",function(e){
+      if(!nearThumb(e)){e.preventDefault();e.stopPropagation();}
+    },true);
+  });
+})();
+</script>
 </body>
 </html>
