@@ -5,6 +5,8 @@ use the mock providers: they return clearly-labelled sample data so the full
 pipeline can be tested end to end. Mock output is NOT a real transcription.
 """
 import base64
+import importlib
+import importlib.util
 import html as html_mod
 import json
 import re
@@ -659,6 +661,129 @@ def _merge_caption_rows(rows: list[dict], duration: float) -> list[Segment]:
     return [s for s in segs if s.end > s.start and s.ko.strip()]
 
 
+
+# ---------------- 本地 OCR（可选，省 Gemini 额度） ----------------
+# 评估：PaddleOCR 韩语（korean 模型）CPU 可跑、安装比 EasyOCR 轻
+# （EasyOCR 拖 torch，几百 MB 起），故 auto 优先 PaddleOCR。
+# 两者都不进 requirements.txt：装了用本地认+已有帧去重，
+# 没装/认不出回退 Gemini 视觉，行为与原来一致。
+last_onscreen_provider = ""
+_ocr_engine = {"name": None, "obj": None}
+
+
+def onscreen_ocr_available() -> str:
+    """Which engine would read on-screen captions, without importing
+    heavy OCR libs: paddle | easyocr | gemini | none."""
+    want = config.ONSCREEN_OCR_PROVIDER
+    def _installed(name):
+        try:
+            return importlib.util.find_spec(name) is not None
+        except Exception:  # noqa: BLE001
+            return name in __import__("sys").modules
+    if want in ("paddle", "auto") and _installed("paddleocr"):
+        return "paddle"
+    if want in ("easyocr", "auto") and _installed("easyocr"):
+        return "easyocr"
+    if want == "gemini" or want == "auto":
+        return "gemini" if (config.GEMINI_API_KEY
+                            or config.GEMINI_API_KEY_2) else "none"
+    return "none"
+
+
+def _get_ocr_engine(name: str):
+    if _ocr_engine["name"] == name and _ocr_engine["obj"] is not None:
+        return _ocr_engine["obj"]
+    if name == "paddle":
+        mod = importlib.import_module("paddleocr")
+        try:  # PaddleOCR 2.x
+            obj = mod.PaddleOCR(lang="korean", use_angle_cls=False,
+                                show_log=False)
+        except TypeError:  # 3.x dropped some kwargs
+            obj = mod.PaddleOCR(lang="korean")
+    else:
+        mod = importlib.import_module("easyocr")
+        obj = mod.Reader(["ko"], gpu=False, verbose=False)
+    _ocr_engine.update(name=name, obj=obj)
+    return obj
+
+
+def _jpeg_size(path: Path):
+    """(w,h) from JPEG SOF marker, stdlib only; None if unknown."""
+    try:
+        data = path.read_bytes()
+        i = 2
+        while i < len(data) - 9:
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2):
+                h = int.from_bytes(data[i + 5:i + 7], "big")
+                w = int.from_bytes(data[i + 7:i + 9], "big")
+                return w, h
+            i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def _ocr_lines(name: str, engine, path: Path):
+    """[(center_y_ratio, text)] Hangul lines above confidence floor."""
+    raw = []
+    if name == "paddle":
+        result = None
+        for call in (lambda: engine.ocr(str(path), cls=False),
+                     lambda: engine.predict(str(path)),
+                     lambda: engine.ocr(str(path))):
+            try:
+                result = call()
+                break
+            except TypeError:
+                continue
+        page = result[0] if result else None
+        if isinstance(page, dict):  # PaddleOCR 3.x dict shape
+            texts = page.get("rec_texts") or []
+            scores = page.get("rec_scores") or [1.0] * len(texts)
+            polys = page.get("rec_polys") or page.get("dt_polys") or []
+            for j, text in enumerate(texts):
+                poly = polys[j] if j < len(polys) else []
+                ys = [float(p[1]) for p in poly] if len(poly) else []
+                raw.append((sum(ys) / len(ys) if ys else 0.0,
+                            str(text), float(scores[j])))
+        else:  # 2.x: [[[x,y],...], (text, conf)]
+            for item in page or []:
+                box, (text, conf) = item[0], item[1]
+                ys = [float(p[1]) for p in box]
+                raw.append((sum(ys) / len(ys), str(text), float(conf)))
+    else:  # easyocr readtext -> [(box, text, conf)]
+        for box, text, conf in engine.readtext(str(path)):
+            ys = [float(p[1]) for p in box]
+            raw.append((sum(ys) / len(ys), str(text), float(conf)))
+    size = _jpeg_size(path)
+    height = size[1] if size else 0
+    lines = []
+    for cy, text, conf in raw:
+        text = text.strip()
+        if conf < config.ONSCREEN_OCR_MIN_CONF:
+            continue
+        if not re.search(r"[\uac00-\ud7a3]", text):
+            continue  # captions are Korean; drop signs/logos/name tags
+        lines.append(((cy / height) if height else 0.8, text))
+    # Prefer caption zones (bottom strip / top bar) when any line is
+    # there; otherwise keep all Hangul lines rather than lose captions.
+    zoned = [x for x in lines if x[0] >= 0.55 or x[0] <= 0.18]
+    return sorted(zoned or lines)
+
+
+def _local_ocr_rows(frames, name: str) -> list[dict]:
+    engine = _get_ocr_engine(name)
+    rows = []
+    for t, path in frames:
+        lines = _ocr_lines(name, engine, path)
+        rows.append({"t": t, "ko": " ".join(x[1] for x in lines)})
+    return rows
+
+
 def transcribe_onscreen(src: str, duration: float,
                         glossary: str = "") -> list[Segment]:
     """Segments from the video's own burned-in Korean captions.
@@ -668,16 +793,10 @@ def transcribe_onscreen(src: str, duration: float,
     lines with timestamps -> same Segment shape as listen mode;
     translation afterwards goes through the normal pipeline.
     """
+    global last_onscreen_provider
     if config.TRANSCRIBE_PROVIDER == "mock":
+        last_onscreen_provider = "mock"
         return transcribe_mock(src, duration)
-    keys = [k for k in (config.GEMINI_API_KEY, config.GEMINI_API_KEY_2) if k]
-    if not keys:
-        raise RuntimeError(
-            "画面字幕需要 Gemini 密钥，后端还没开通，请先切回「听写」")
-    attempts = [(config.GEMINI_MODEL, keys[0]),
-                (config.GEMINI_FALLBACK_MODEL, keys[0])]
-    if len(keys) > 1:
-        attempts.append((config.GEMINI_MODEL, keys[1]))
     with tempfile.TemporaryDirectory(prefix="onscreen-frames-") as tmp:
         frames = _extract_caption_frames(src, tmp)
         frames = _dedupe_caption_frames(frames, _caption_region_hashes(src))
@@ -685,6 +804,27 @@ def transcribe_onscreen(src: str, duration: float,
         if len(frames) > cap:
             step = len(frames) / cap
             frames = [frames[int(i * step)] for i in range(cap)]
+        # 本地 OCR 优先（装了才用）：认字在服务器本地，Gemini 只翻译。
+        engine_name = onscreen_ocr_available()
+        if engine_name in ("paddle", "easyocr"):
+            try:
+                segs = _merge_caption_rows(
+                    _local_ocr_rows(frames, engine_name), duration)
+            except Exception:  # noqa: BLE001 - fall back to Gemini
+                segs = []
+            if segs:
+                last_onscreen_provider = f"local-ocr-{engine_name}"
+                return segs
+        keys = [k for k in (config.GEMINI_API_KEY,
+                            config.GEMINI_API_KEY_2) if k]
+        if not keys:
+            raise RuntimeError(
+                "画面字幕需要本地 OCR 或 Gemini 密钥，后端还没开通，"
+                "请先切回「听写」")
+        attempts = [(config.GEMINI_MODEL, keys[0]),
+                    (config.GEMINI_FALLBACK_MODEL, keys[0])]
+        if len(keys) > 1:
+            attempts.append((config.GEMINI_MODEL, keys[1]))
         rows: list[dict] = []
         batch, overlap = 24, 4  # smaller batches: full row coverage
         for i in range(0, len(frames), batch - overlap):
@@ -692,6 +832,7 @@ def transcribe_onscreen(src: str, duration: float,
             if i and len(chunk) <= overlap:
                 break
             rows.extend(_vision_batch_checked(chunk, glossary, attempts))
+    last_onscreen_provider = "gemini-vision"
     segs = _merge_caption_rows(rows, duration)
     if not segs:
         raise RuntimeError(

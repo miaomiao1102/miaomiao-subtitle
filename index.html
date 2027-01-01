@@ -2477,6 +2477,9 @@
     .mm-entry-export:active{background:#e56a9a}
     .mm-entry-watch{background:#fff;color:#c05a84;box-shadow:0 4px 16px rgba(239,127,168,.16)}
     .mm-entry-watch:active{background:#fdf0f5}
+    /* 出完字后变粉色按钮，同「开始出字」，一眼知道点这里 */
+    .mm-entry-watch.is-ready{background:#ef7fa8;color:#fff;box-shadow:0 5px 18px rgba(239,127,168,.42)}
+    .mm-entry-watch.is-ready:active{background:#e56a9a}
     .mm-view{position:fixed;inset:0;height:100dvh;z-index:90;background:#fff7fa;display:none}
     .mm-view.is-open{display:flex;flex-direction:column}
     .mm-back{position:absolute;top:calc(10px + var(--safe-top,0px));left:12px;z-index:8;width:38px;height:38px;border-radius:50%;border:none;background:#fff;color:#d96b95;font-size:24px;line-height:1;font-weight:600;box-shadow:0 3px 12px rgba(239,127,168,.28),0 1px 4px rgba(30,35,45,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 2px 3px 0}
@@ -3669,6 +3672,32 @@
         if (allDone) setTimeout(() => dom.processCard.classList.add("is-hidden"), 700);
       }
 
+      /* 字幕预览入口：出完字变粉色（同开始出字），新任务开始时变回白 */
+      function setPreviewReady(ready) {
+        const btn = document.getElementById("mmEnterWatchBtn");
+        if (btn) btn.classList.toggle("is-ready", Boolean(ready));
+      }
+      /* 进度文案按字幕来源：画面字幕是抽帧认字，不是提取音频/听写 */
+      function currentSourceMode() {
+        return window.__mmSourceMode ? window.__mmSourceMode() : "listen";
+      }
+      function setStepLabels(mode) {
+        const labels = mode === "onscreen"
+          ? ["1. 抽帧去重", "2. 画面认字", "3. 机翻", "4. AI精翻"]
+          : ["1. 提取音频", "2. 韩语听写", "3. 机翻", "4. AI精翻"];
+        dom.stepItems.forEach((el, i) => { if (labels[i]) el.textContent = labels[i]; });
+      }
+      function stageLabelText(stage, mode) {
+        const s = String(stage || "").toLowerCase();
+        if (s.includes("onscreen") || s.includes("ocr") || s.includes("vision")) return "正在抽帧认画面字幕…";
+        if (s.includes("extract")) return mode === "onscreen" ? "正在抽帧…" : "正在提取音频…";
+        if (s.includes("transcribe") || s.includes("asr")) return mode === "onscreen" ? "正在认画面上的韩文字幕…" : "正在韩语听写…";
+        if (s.includes("translate") || s.includes("refine")) return "正在翻译字幕…";
+        if (s.includes("probe")) return "正在读取视频…";
+        if (s.includes("done") || s.includes("complete")) return "出字完成";
+        return stage || "处理中…";
+      }
+
       function updateRefineBar(doneCount, totalCount) {
         if (!totalCount) {
           dom.refineBar.classList.add("is-hidden");
@@ -3795,13 +3824,15 @@
         dom.refineChip.classList.add("is-hidden");
 
         const glossary = getGlossaryText();
+        setPreviewReady(false);
+        setStepLabels(currentSourceMode());
 
         // 若后端在线且用户选择了真实视频文件，走真实后端接口
         if (state.backendHealthy && state.selectedFile) {
           state.usingMock = false;
           dom.mockDataBadge.classList.add("is-hidden");
           dom.uploadStatusText.textContent = "正在上传视频到后端…";
-          updateStepUI(0, 8, "上传并提取音频…");
+          updateStepUI(0, 8, currentSourceMode() === "onscreen" ? "上传并抽帧认字…" : "上传并提取音频…");
 
           try {
             const fd = new FormData();
@@ -3835,7 +3866,7 @@
         const s = String(stage || "").toLowerCase();
         if (s.includes("refine") || s.includes("精翻")) return 3;
         if (s.includes("mt") || s.includes("translat") || s.includes("机翻")) return 2;
-        if (s.includes("asr") || s.includes("whisper") || s.includes("听写")) return 1;
+        if (s.includes("asr") || s.includes("whisper") || s.includes("听写") || s.includes("transcribe") || s.includes("onscreen") || s.includes("ocr") || s.includes("vision")) return 1;
         return 0;
       }
 
@@ -3855,7 +3886,8 @@
 
             const stepIdx = mapStageToStep(job.stage);
             const isDone = job.status === "done" || job.status === "completed";
-            updateStepUI(stepIdx, job.progress ?? 0, job.stage || "处理中…", isDone);
+            setStepLabels(job.source_mode || currentSourceMode());
+            updateStepUI(stepIdx, job.progress ?? 0, stageLabelText(job.stage, job.source_mode || currentSourceMode()), isDone);
 
             if (Array.isArray(job.segments) && job.segments.length > 0) {
               mergeSegmentsSafely(job.segments, stepIdx >= 3 || isDone);
@@ -3863,7 +3895,8 @@
 
             if (isDone) {
               clearJobTimers();
-              dom.uploadStatusText.textContent = `出字完成，共 ${state.segments.length} 句`;
+              dom.uploadStatusText.textContent = `出字完成，共 ${state.segments.length} 句，点粉色「字幕预览」看`;
+              setPreviewReady(true);
               showToast("字幕生成完成");
             }
           } catch (_) {
@@ -3909,11 +3942,12 @@
         renderSubtitleList();
 
         // Step 1: 提取音频
-        updateStepUI(0, 15, "正在提取视频音轨…");
+        setStepLabels(currentSourceMode());
+        updateStepUI(0, 15, currentSourceMode() === "onscreen" ? "正在抽帧去重…" : "正在提取视频音轨…");
 
         // Step 2: 韩语听写
         state.mockTimers.push(setTimeout(() => {
-          updateStepUI(1, 40, "正在进行韩语语音听写…");
+          updateStepUI(1, 40, currentSourceMode() === "onscreen" ? "正在认画面上的韩文字幕…" : "正在进行韩语语音听写…");
         }, 650));
 
         // Step 3: 机翻先出完整列表
@@ -3962,7 +3996,8 @@
               updateRefineBar(doneCount, total);
 
               if (doneCount === total) {
-                dom.uploadStatusText.textContent = `示例出字完成，共 ${total} 句（支持点句跳转与原地手改）`;
+                dom.uploadStatusText.textContent = `示例出字完成，共 ${total} 句，点粉色「字幕预览」看`;
+                setPreviewReady(true);
               }
             }, 520 * (idx + 1)));
           });

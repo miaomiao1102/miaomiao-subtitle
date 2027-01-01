@@ -124,17 +124,21 @@ def _process(job_id: str, src: Path):
         if duration > config.MAX_DURATION_SEC:
             raise RuntimeError(
                 f"video too long: {duration:.0f}s > limit {config.MAX_DURATION_SEC}s")
-        _set_job(job_id, duration_sec=round(duration, 2), progress=25, stage="extract_audio")
+        _set_job(job_id, duration_sec=round(duration, 2), progress=25,
+                 stage="probe")
         glossary = _jobs.get(job_id, {}).get("glossary", "")
         source_mode = _jobs.get(job_id, {}).get("source_mode", "listen")
         if source_mode == "onscreen":
-            # 画面字幕: Gemini vision reads burned-in captions, no audio.
-            _set_job(job_id, progress=45, stage="transcribe",
-                     transcribe_provider="gemini-vision",
+            # 画面字幕: 抽帧认字（本地 OCR 装了用本地，否则 Gemini 视觉），不提取音频。
+            _set_job(job_id, progress=45, stage="onscreen_ocr",
+                     transcribe_provider=adapters.onscreen_ocr_available(),
                      source_mode_effective="onscreen")
             segs = adapters.transcribe_onscreen(str(src), duration, glossary)
+            _set_job(job_id,
+                     transcribe_provider=adapters.last_onscreen_provider)
         else:
             audio = config.OUTPUT_DIR / f"{job_id}.wav"
+            _set_job(job_id, progress=30, stage="extract_audio")
             _extract_audio(src, audio)
             _set_job(job_id, progress=45, stage="transcribe",
                      transcribe_provider=config.TRANSCRIBE_PROVIDER,
@@ -194,8 +198,8 @@ def health():
         "ai_translate_available": adapters.refine_enabled(),
         "ai_providers": adapters.ai_providers(),
         "source_modes": ["listen", "onscreen"],
-        "onscreen_available": bool(config.GEMINI_API_KEY
-                                   or config.GEMINI_API_KEY_2),
+        "onscreen_available": adapters.onscreen_ocr_available() != "none",
+        "onscreen_ocr": adapters.onscreen_ocr_available(),
         "mock_mode": config.TRANSCRIBE_PROVIDER == "mock"
         or config.TRANSLATE_PROVIDER == "mock",
         "max_upload_mb": config.MAX_UPLOAD_MB,

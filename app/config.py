@@ -36,6 +36,12 @@ REFINE_TIMEOUT_SEC = float(os.getenv("REFINE_TIMEOUT_SEC", "180"))
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 # On-screen OCR: auto (tesseract kor if installed, else mock) | tesseract | mock
 OCR_PROVIDER = os.getenv("OCR_PROVIDER", "auto").lower()
+# 画面字幕本地 OCR（可选，未装自动回退 Gemini 视觉）:
+# auto = 装了 paddleocr/easyocr 就本地认（省 Gemini 额度），都没装走 Gemini
+# paddle | easyocr | gemini 可强制。本地引擎不进 requirements.txt，
+# 服务器真装时另装 paddlepaddle+paddleocr（韩语模型 korean）。
+ONSCREEN_OCR_PROVIDER = os.getenv("ONSCREEN_OCR_PROVIDER", "auto").lower()
+ONSCREEN_OCR_MIN_CONF = float(os.getenv("ONSCREEN_OCR_MIN_CONF", "0.5"))
 
 SPEECH_MODEL = os.getenv("SPEECH_MODEL", "video")
 GOOGLE_PROJECT = os.getenv("GOOGLE_PROJECT", "tokyo-vpn-519422")
