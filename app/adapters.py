@@ -837,6 +837,126 @@ def _mt_fallback(batch_segs: list[Segment]):
         pass
 
 
+# ---------------- Repair pass: stray romanization ----------------
+# Gemini 3.5 Lite sometimes ignores the glossary and romanizes names
+# (하와야 -> "Hawaya", 앤클로 -> "Anclo"). After AI translation, scan
+# zh for Latin strings that are not an allowed glossary spelling and
+# re-translate just those lines with the stronger fallback model.
+
+_LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9]*(?::[A-Za-z0-9]+)?"
+                          r"(?:[-'][A-Za-z]+)?")
+_LATIN_OK = {"OK", "AI", "MV", "OST", "SNS", "ID", "VIP", "MC", "DJ"}
+
+
+def _allowed_latin(glossary: str) -> set[str]:
+    """Allowed Latin spellings from the glossary (AND2BLE, ANDCLO,
+    N:DCLO, member English names...), upper-cased for comparison."""
+    return {t.upper() for t in _LATIN_TOKEN.findall(glossary or "")} | _LATIN_OK
+
+
+def _bad_latin(zh: str, ko: str, allowed: set[str]) -> list[str]:
+    """Latin tokens in zh that are neither glossary spellings nor
+    English actually present in the original line."""
+    ko_upper = (ko or "").upper()
+    bad = []
+    for tok in _LATIN_TOKEN.findall(zh or ""):
+        if sum(c.isalpha() for c in tok) < 2:
+            continue  # single letter, e.g. B站
+        if tok.upper() in allowed or tok.upper() in ko_upper:
+            continue
+        if tok not in bad:
+            bad.append(tok)
+    return bad
+
+
+def _repair_prompt(segs: list[Segment], idxs: list[int],
+                   bad: dict[int, list[str]], glossary: str) -> str:
+    lines = [
+        "你是专业韩中字幕翻译。下面几条字幕上次译错了：把韩语人名/团名/"
+        "粉丝名音译成了拉丁字母串，没有按词表纠正。请结合上下文重新翻译，"
+        "名字一律用词表里的正确写法（如成员中文名、ANDCLO），不要音译；"
+        "只有原文真的说了英文时才保留英文。译文口语自然、短，适合字幕一行。",
+    ]
+    if glossary.strip():
+        lines.append("词表（团名/成员名/粉丝名，译名必须按此）："
+                     + glossary.strip()[:4000])
+    for i in idxs:
+        before = segs[i - 1].ko if i > 0 else ""
+        after = segs[i + 1].ko if i + 1 < len(segs) else ""
+        if before:
+            lines.append(f"上文（仅供理解）：{before}")
+        lines.append(f"{i}. 原文：{segs[i].ko}")
+        lines.append(f"   上次错译：{segs[i].zh}"
+                     f"（其中 {'、'.join(bad[i])} 是音译错的）")
+        if after:
+            lines.append(f"下文（仅供理解）：{after}")
+    lines.append(
+        '只返回 JSON 数组，不要任何其他文字，格式：[{"i": 编号, "zh": "译文"}, ...]，'
+        "编号与上面一一对应，每条都要有。")
+    return "\n".join(lines)
+
+
+def _repair_batch_gemini(segs, idxs, bad, glossary, model, api_key):
+    r = httpx.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model}:generateContent",
+        headers={"x-goog-api-key": api_key},
+        json={
+            "contents": [{"parts": [{"text": _repair_prompt(
+                segs, idxs, bad, glossary)}]}],
+            "generationConfig": {
+                "temperature": 0.2,
+                "responseMimeType": "application/json",
+                "thinkingConfig": {"thinkingLevel": "high"},
+            },
+        },
+        timeout=config.REFINE_TIMEOUT_SEC,
+    )
+    r.raise_for_status()
+    text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    return _parse_refine_json(text, set(idxs))
+
+
+def _repair_latin(segs: list[Segment], glossary: str = "") -> int:
+    """Re-translate lines whose zh contains non-glossary Latin strings
+    with the fallback model. Returns count newly AI-translated.
+    Never raises; lines stay as-is if repair fails or is no cleaner."""
+    if not config.GEMINI_API_KEY:
+        return 0
+    allowed = _allowed_latin(glossary)
+    bad = {i: _bad_latin(s.zh, s.ko, allowed)
+           for i, s in enumerate(segs)
+           if s.zh and not s.zh.startswith("[mock]")}
+    bad = {i: b for i, b in bad.items() if b}
+    if not bad:
+        return 0
+    newly = 0
+    idxs = sorted(bad)
+    for start in range(0, len(idxs), 40):
+        chunk = idxs[start:start + 40]
+        out = {}
+        attempts = [(config.GEMINI_FALLBACK_MODEL, config.GEMINI_API_KEY)]
+        if config.GEMINI_API_KEY_2:
+            attempts.append((config.GEMINI_FALLBACK_MODEL,
+                             config.GEMINI_API_KEY_2))
+        for model, key in attempts:
+            try:
+                out = _repair_batch_gemini(segs, chunk, bad, glossary,
+                                           model, key)
+                break
+            except Exception:  # noqa: BLE001 - quota/model/key retry
+                out = {}
+        for i, zh in out.items():
+            # Only replace when the repair is actually cleaner.
+            if len(_bad_latin(zh, segs[i].ko, allowed)) < len(bad[i]):
+                if not segs[i].refined:
+                    newly += 1
+                segs[i].zh = zh
+                segs[i].refined = True
+    return newly
+
+
+
 def ai_translate(segs: list[Segment], glossary: str = "",
                  on_progress=None, provider: str = "gemini") -> int:
     """AI-translate ko -> zh directly (no machine translation first),
@@ -894,6 +1014,7 @@ def ai_translate(segs: list[Segment], glossary: str = "",
                 on_progress(end, len(segs))
             except Exception:  # noqa: BLE001
                 pass
+    done += _repair_latin(segs, glossary)
     return done
 
 
