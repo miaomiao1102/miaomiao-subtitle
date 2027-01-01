@@ -81,7 +81,7 @@ STYLES = {
                         back_col="&H64000000", border_style=1, shadow=2),
     "black_bar": dict(primary="&H00FFFFFF", outline_col="&H73000000",
                       back_col="&H73000000", border_style=3, shadow=0),
-    "pink_white": dict(primary="&H00C49EFF", outline_col="&H00FFFFFF",
+    "pink_white": dict(primary="&H00C49EFF", outline_col="&H00000000",
                        back_col="&H64000000", border_style=1, shadow=1),
     "yellow_black": dict(primary="&H005EE4FF", outline_col="&H00000000",
                          back_col="&H64000000", border_style=1, shadow=1),
@@ -125,7 +125,7 @@ PRESET_CUSTOM = {
                       shadow="off", shadow_strength=0, line_spacing=1.3),
     "pink_white": dict(box="none", box_color="#000000", box_opacity=55,
                        box_radius=8, font_color="#ff9ec4", outline="on",
-                       outline_color="#ffffff", outline_width=1.5,
+                       outline_color="#000000", outline_width=1.5,
                        shadow="on", shadow_strength=2, line_spacing=1.3),
     "yellow_black": dict(box="none", box_color="#000000", box_opacity=55,
                          box_radius=8, font_color="#ffe45e", outline="on",
@@ -243,7 +243,7 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
         pct = _font_pct(font_size)
         zh_px = max(10, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
         _fw = float(font_weight) if font_weight else {"normal": 400, "bold": 700, "extrabold": 900}.get(weight, 700)
-        _faux = round(max(0.0, _fw - 700) / 200 * 0.02 * zh_px, 2)
+        _faux = 0  # real Black weight now, no faux thickening
         primary = _ass_color(merged["font_color"])
         _ss = float(merged.get("shadow_strength", 3))
         shadow_px = (max(1, round(zh_px * 0.02 * _ss))
@@ -271,7 +271,7 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
         pct = _font_pct(font_size)
         zh_px = max(10, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
         _fw = float(font_weight) if font_weight else {"normal": 400, "bold": 700, "extrabold": 900}.get(weight, 700)
-        _faux = round(max(0.0, _fw - 700) / 200 * 0.02 * zh_px, 2)
+        _faux = 0  # real Black weight now, no faux thickening
         st = STYLES.get(style, STYLES["outline"])
         if st["border_style"] == 3:
             outline = max(6, round(zh_px * 0.28))
@@ -291,12 +291,19 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
     else:
         margin_v = max(16, round(height * 0.045))
     margin_lr = max(20, round(width * 0.04))
-    # Server Noto CJK has only Regular/Bold: glyph steps at 550,
-    # weight above 700 thickens outline (see _faux).
+    # Multi-weight Noto CJK (fonts-noto-cjk-extra): pick the named
+    # weight family so the slider is continuous, not Regular/Bold steps.
     _fw = float(font_weight) if font_weight else {"normal": 400, "bold": 700, "extrabold": 900}.get(weight, 700)
-    bold = -1 if _fw >= 550 else 0
+    _suffix = ("Thin" if _fw < 200 else "Light" if _fw < 300 else
+               "DemiLight" if _fw < 400 else "" if _fw < 500 else
+               "Medium" if _fw < 600 else "Bold" if _fw < 800 else "Black")
+    if font == "serif" and _suffix in ("Thin", "DemiLight"):
+        _suffix = "Light" if _fw < 300 else "Regular"
+        if _suffix == "Regular":
+            _suffix = ""
+    bold = 0
     scale_x = 100
-    font_name = FONTS.get(font, FONTS["sans"])
+    font_name = FONTS.get(font, FONTS["sans"]) + ((" " + _suffix) if _suffix else "")
     header = f"""[Script Info]
 Title: Export subtitles
 ScriptType: v4.00+

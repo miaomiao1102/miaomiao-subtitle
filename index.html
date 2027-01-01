@@ -2499,6 +2499,21 @@
     .mm-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#c05a84;font-size:11.5px;font-weight:600;padding:5px 13px;border-radius:999px;pointer-events:none;z-index:4;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.16);opacity:0;transition:opacity .35s}
     .mm-hint.is-show{opacity:1}
     .mm-play-fab{position:absolute;right:10px;bottom:10px;z-index:4;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.88);color:#c05a84;font-size:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;padding:0}
+
+    .mm-history{margin-top:12px;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 4px 16px rgba(239,127,168,.14)}
+    .mm-history h3{margin:0 0 8px;font-size:14px;color:#c05a84}
+    .mm-history-item{display:flex;justify-content:space-between;gap:10px;width:100%;border:none;background:#fdf0f5;border-radius:12px;padding:10px 12px;margin-top:7px;cursor:pointer;text-align:left;font-size:13px;color:#5b4350}
+    .mm-history-item small{color:#a07c8d;flex:none}
+    .mm-export-top{position:fixed;top:10px;right:58px;z-index:61;border:none;background:#ef7fa8;color:#fff;font-weight:700;font-size:13px;padding:9px 16px;border-radius:999px;box-shadow:0 3px 12px rgba(239,127,168,.45);cursor:pointer;display:none}
+    body.mm-watch-open .mm-export-top{display:block}
+    .mm-swatches{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+    .mm-swatches::-webkit-scrollbar{display:none}
+    .mm-swatch{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 7px rgba(30,35,45,.22);cursor:pointer;padding:0}
+    .mm-swatch.is-active{box-shadow:0 0 0 2.5px #ef7fa8,0 2px 7px rgba(30,35,45,.22)}
+    .mm-color-target{display:flex;background:#fdf0f5;border-radius:999px;padding:3px;gap:3px}
+    .mm-color-target button{border:none;background:transparent;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;color:#8a4a66;cursor:pointer}
+    .mm-color-target button.is-active{background:#ef7fa8;color:#fff}
+    .mm-save-btn{border:none;background:#fdf0f5;color:#c2547e;font-weight:700;border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:0 2px 8px rgba(239,127,168,.25)}
     .mm-params{flex:1 1 auto;min-height:0;min-width:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(239,127,168,.14);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden}
     .mm-params-scroll{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 16px 10px;display:flex;flex-direction:column;gap:13px}
     .mm-params-foot{flex:none;padding:6px 16px calc(8px + var(--safe-bottom,0px));display:flex;flex-direction:row;gap:8px;background:#fff;box-shadow:0 -4px 14px rgba(239,127,168,.12)}
@@ -2682,6 +2697,8 @@
           <span class="mm-entry-sub">双语对照改字幕，设置里点「导出视频」进效果预览</span>
         </button>
       </div>
+
+      <section id="mmHistory" class="mm-history is-hidden"><h3>历史记录</h3><div id="mmHistoryList"></div></section>
 
       <!-- 4 步处理进度卡 -->
       <section id="processCard" class="card progress-card is-hidden">
@@ -2943,8 +2960,8 @@
         <div>
           <div class="mm-group-label">字幕语言</div>
           <div class="mm-opts" id="mmLangOpts">
-            <button type="button" class="mm-opt" data-lang="zh">中文</button>
-            <button type="button" class="mm-opt is-active" data-lang="bilingual">双语</button>
+            <button type="button" class="mm-opt is-active" data-lang="zh">中文</button>
+            <button type="button" class="mm-opt" data-lang="bilingual">双语</button>
             <button type="button" class="mm-opt" data-lang="ko">原文</button>
           </div>
         </div>
@@ -2954,7 +2971,7 @@
             <button type="button" class="mm-preset is-active" data-preset="thin_outline"><span class="mm-preset-sample" style="color:#fff;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span><span class="mm-preset-name">细描边白字</span></button>
             <button type="button" class="mm-preset" data-preset="soft_shadow"><span class="mm-preset-sample" style="color:#fff;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.85)">大家好</span><span class="mm-preset-name">柔影无描边</span></button>
             <button type="button" class="mm-preset" data-preset="black_bar"><span class="mm-preset-sample" style="color:#fff;font-weight:700;background:rgba(0,0,0,.55)">大家好</span><span class="mm-preset-name">半透明黑底条</span></button>
-            <button type="button" class="mm-preset" data-preset="pink_white"><span class="mm-preset-sample" style="color:#ff9ec4;font-weight:700;text-shadow:1px 0 0 #fff,-1px 0 0 #fff,0 1px 0 #fff,0 -1px 0 #fff">大家好</span><span class="mm-preset-name">粉字白描边</span></button>
+            <button type="button" class="mm-preset" data-preset="pink_white"><span class="mm-preset-sample" style="color:#ff9ec4;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span><span class="mm-preset-name">粉字黑描边</span></button>
             <button type="button" class="mm-preset" data-preset="yellow_black"><span class="mm-preset-sample" style="color:#ffe45e;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span><span class="mm-preset-name">黄字黑描边</span></button>
             <button type="button" class="mm-preset" data-preset="plain_white"><span class="mm-preset-sample" style="color:#fff;font-weight:400">大家好</span><span class="mm-preset-name">纯白无边</span></button>
           </div>
@@ -2965,10 +2982,25 @@
         <div class="mm-row"><span class="mm-name">粗细</span>
           <input id="mmFontWeight" type="range" min="100" max="900" step="10" value="700" aria-label="粗细" />
           <span class="mm-val" id="mmFontWeightVal">700</span></div>
-        <div class="mm-row"><span class="mm-name">文字颜色</span>
-          <input id="mmFontColor" type="color" value="#ffffff" aria-label="文字颜色" />
-          <span class="mm-name" style="width:auto">描边颜色</span>
-          <input id="mmOutlineColor" type="color" value="#000000" aria-label="描边颜色" /></div>
+        <div>
+          <div class="mm-group-label">字体</div>
+          <div class="mm-opts" id="mmFontOpts">
+            <button type="button" class="mm-opt is-active" data-font="sans">黑体</button>
+            <button type="button" class="mm-opt" data-font="serif" style="font-family:'Noto Serif CJK SC',serif">宋体</button>
+          </div>
+        </div>
+        <div>
+          <div class="mm-row" style="justify-content:space-between">
+            <div class="mm-color-target" id="mmColorTarget">
+              <button type="button" class="is-active" data-target="font_color">文字颜色</button>
+              <button type="button" data-target="outline_color">描边颜色</button>
+            </div>
+            <input id="mmCustomColor" type="color" value="#ffffff" aria-label="自定义颜色" />
+          </div>
+          <div class="mm-swatches" id="mmSwatches"></div>
+          <input id="mmFontColor" type="color" value="#ffffff" class="is-hidden" aria-hidden="true" tabindex="-1" />
+          <input id="mmOutlineColor" type="color" value="#000000" class="is-hidden" aria-hidden="true" tabindex="-1" />
+        </div>
         <div class="mm-row"><span class="mm-name">描边粗细</span>
           <input id="mmOutlineWidth" type="range" min="0" max="6" step="0.5" value="1.5" aria-label="描边粗细，0 为关" />
           <span class="mm-val" id="mmOutlineWidthVal">1.5</span></div>
@@ -2987,6 +3019,7 @@
         <div class="mm-status" id="mmStatus"></div>
        </div>
        <div class="mm-params-foot">
+        <button id="mmSaveParamsBtn" type="button" class="mm-save-btn">保存参数</button>
         <button id="mmExportBtn" type="button" class="mm-export-btn">🎬 导出字幕视频</button>
         <button id="mmDownloadBtn" type="button" class="mm-download-btn is-hidden">⬇ 下载导出的视频</button>
        </div>
@@ -2997,6 +3030,7 @@
   <!-- 字幕预览界面（独立全屏）：双语对照，内容由 JS 搬入 -->
   <section id="mmWatchView" class="mm-view" aria-label="字幕预览">
     <button id="mmWatchBackBtn" type="button" class="mm-back" aria-label="返回">‹</button>
+    <button id="mmWatchExportBtn" type="button" class="mm-export-top">🎬 导出</button>
     <div id="mmWatchLayout" class="mm-watch-layout"></div>
   </section>
 
@@ -3023,7 +3057,7 @@
           <button type="button" class="export-opt export-style-card is-active" data-value="thin_outline"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span></span><span class="card-name">细描边白字</span></button>
           <button type="button" class="export-opt export-style-card" data-value="soft_shadow"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.85)">大家好</span></span><span class="card-name">柔影无描边</span></button>
           <button type="button" class="export-opt export-style-card" data-value="black_bar"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:700;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:7px">大家好</span></span><span class="card-name">半透明黑底条</span></button>
-          <button type="button" class="export-opt export-style-card" data-value="pink_white"><span class="card-stage"><span class="card-sample" style="color:#ff9ec4;font-weight:700;text-shadow:1px 0 0 #fff,-1px 0 0 #fff,0 1px 0 #fff,0 -1px 0 #fff">大家好</span></span><span class="card-name">粉字白描边</span></button>
+          <button type="button" class="export-opt export-style-card" data-value="pink_white"><span class="card-stage"><span class="card-sample" style="color:#ff9ec4;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span></span><span class="card-name">粉字黑描边</span></button>
           <button type="button" class="export-opt export-style-card" data-value="yellow_black"><span class="card-stage"><span class="card-sample" style="color:#ffe45e;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span></span><span class="card-name">黄字黑描边</span></button>
           <button type="button" class="export-opt export-style-card" data-value="plain_white"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:400">大家好</span></span><span class="card-name">纯白无边</span></button>
         </div></div>
@@ -3897,6 +3931,7 @@
               clearJobTimers();
               dom.uploadStatusText.textContent = `出字完成，共 ${state.segments.length} 句，点粉色「字幕预览」看`;
               setPreviewReady(true);
+              if(window.__mmSaveHistory)window.__mmSaveHistory();
               showToast("字幕生成完成");
             }
           } catch (_) {
@@ -4310,7 +4345,7 @@
         thin_outline: { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, line_spacing:1.3 },
         soft_shadow:  { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"on", shadow_strength:5, line_spacing:1.3 },
         black_bar:    { box:"box", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, line_spacing:1.3 },
-        pink_white:   { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ff9ec4", outline:"on", outline_color:"#ffffff", outline_width:1.5, shadow:"on", shadow_strength:2, line_spacing:1.3 },
+        pink_white:   { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ff9ec4", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, line_spacing:1.3 },
         yellow_black: { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffe45e", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, line_spacing:1.3 },
         plain_white:  { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, line_spacing:1.3 }
       };
@@ -4968,12 +5003,12 @@
     thin_outline: { font_color:"#ffffff", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
     soft_shadow:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"on", shadow_strength:5, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
     black_bar:    { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"box", box_color:"#000000", box_opacity:55, font_weight:700 },
-    pink_white:   { font_color:"#ff9ec4", outline:"on", outline_color:"#ffffff", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
+    pink_white:   { font_color:"#ff9ec4", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
     yellow_black: { font_color:"#ffe45e", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
     plain_white:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"none", box_color:"#000000", box_opacity:55, font_weight:400 }
   };
   const ep = {
-    lang: "bilingual", style: "thin_outline", font_size: 100,
+    lang: "zh", style: "thin_outline", font_size: 100, font: "sans",
     pos_x: 50, pos_y: 86, box_radius: 8, line_spacing: 1.3,
     ...PRESETS.thin_outline
   };
@@ -5002,7 +5037,7 @@
     caption.style.top = ep.pos_y + "%";
     caption.style.fontSize = fontPx + "px";
     caption.style.lineHeight = "1";
-    const serif = (window.__mmExportOpts || {}).font === "serif";
+    const serif = ep.font === "serif";
     caption.style.fontFamily = serif
       ? "'Noto Serif CJK SC','Noto Serif CJK KR',serif"
       : "'Noto Sans CJK SC','Noto Sans CJK KR','PingFang SC',sans-serif";
@@ -5010,9 +5045,9 @@
     // weight above 700 thickens the outline ring instead
     // (fw-700)/200*0.02em. <400 stays Regular. Same mapping in ASS.
     const fw = ep.font_weight || 700;
-    caption.style.fontWeight = fw >= 550 ? 700 : 400;
+    caption.style.fontWeight = fw;
     caption.style.transform = "translate(-50%,-50%)";
-    const fauxR = Math.max(0, fw - 700) / 200 * 0.02 * fontPx;
+    const fauxR = 0;
     caption.style.color = ep.font_color;
     caption.style.webkitTextStroke = "";
     const zhEl = caption.querySelector(".mm-zh"), koEl = caption.querySelector(".mm-ko");
@@ -5079,7 +5114,7 @@
       outline_width: ep.outline_width, shadow: ep.shadow,
       shadow_strength: ep.shadow_strength, line_spacing: ep.line_spacing
     });
-    opts.lang = ep.lang; opts.style = ep.style;
+    opts.lang = ep.lang; opts.style = ep.style; opts.font = ep.font;
     opts.font_weight = ep.font_weight;
     opts.weight = ep.font_weight < 550 ? "normal" : ep.font_weight < 800 ? "bold" : "extrabold";
     opts.font_size = ep.font_size; opts.aspect = "original";
@@ -5130,9 +5165,9 @@
             segments: (st.segments || []).map(s =>
               ({ start: s.start, end: s.end, ko: s.ko, zh: s.zh })) })
         });
-      if (!res.ok || seq !== burnSeq) return;
+      if (!res.ok || seq !== burnSeq || (hasVideo() && !video.paused)) return;
       const url = URL.createObjectURL(await res.blob());
-      if (seq !== burnSeq) { URL.revokeObjectURL(url); return; }
+      if (seq !== burnSeq || (hasVideo() && !video.paused)) { URL.revokeObjectURL(url); return; }
       const old = burnImg.dataset.url;
       burnImg.src = url; burnImg.dataset.url = url;
       burnImg.style.display = "block";
@@ -5171,6 +5206,7 @@
     exportView.classList.toggle("is-open", name === "export");
     watchView.classList.toggle("is-open", name === "watch");
     document.body.classList.add("mm-lock");
+    document.body.classList.toggle("mm-watch-open", name === "watch");
     moveVideo(name === "export");
     if (name === "export") {
       requestAnimationFrame(() => { fitFrame(); applyPreview(); refreshCaption(); scheduleBurnPreview(); });
@@ -5188,6 +5224,7 @@
     exportView.classList.remove("is-open");
     watchView.classList.remove("is-open");
     document.body.classList.remove("mm-lock");
+    document.body.classList.remove("mm-watch-open");
     try { video.pause(); } catch (_) {}
     if (state().mockPlayer) state().mockPlayer.playing = false;
     moveVideo(false);
@@ -5202,6 +5239,7 @@
     else closeView();
   }
   $("mmEnterWatchBtn").addEventListener("click", () => openView("watch"));
+  $("mmWatchExportBtn").addEventListener("click", () => openView("export", "watch"));
   $("mmExportBackBtn").addEventListener("click", backFromExport);
   $("mmWatchBackBtn").addEventListener("click", closeView);
   document.addEventListener("keydown", (e) => {
@@ -5374,7 +5412,7 @@
     else if (state().mockPlayer) state().mockPlayer.currentTime = target;
   });
   $("mmScrubber").addEventListener("change", () => { scrubbing = false; });
-  video.addEventListener("play", hideBurn);
+  video.addEventListener("play", () => { burnSeq++; clearTimeout(burnTimer); if (burnAbort) burnAbort.abort(); hideBurn(); });
   video.addEventListener("pause", () => { if (openName === "export") scheduleBurnPreview(); });
   $("mmScrubber").addEventListener("change", () => { if (openName === "export") scheduleBurnPreview(); });
 
@@ -5426,6 +5464,48 @@
       $("mmDownloadBtn").classList.remove("is-hidden");
   }).observe($("exportStatus"), { childList: true, characterData: true, subtree: true });
   $("mmDownloadBtn").addEventListener("click", () => $("exportDownloadBtn").click());
+
+  /* ---------- 保存参数 / 色盘 / 字体 ---------- */
+  const LS_PARAMS = "miaomiao.exportParams";
+  let savedParams = null;
+  try { savedParams = JSON.parse(localStorage.getItem(LS_PARAMS) || "null"); } catch (_) {}
+  if (savedParams && typeof savedParams === "object") Object.assign(ep, savedParams);
+  else ep.lang = "zh"; // 没保存过：每次进效果预览默认中文
+  $("mmSaveParamsBtn").addEventListener("click", () => {
+    try { localStorage.setItem(LS_PARAMS, JSON.stringify(ep)); } catch (_) {}
+    $("mmStatus").textContent = "参数已保存，下次自动用这套";
+  });
+  bindOpts("mmFontOpts", "mm-opt", "font", (v) => { ep.font = v; });
+  const SWATCHES = ["#ffffff","#fff3f7","#ffd6e7","#ff9ec4","#ef7fa8","#e75480","#ffe45e","#ffb347","#ff8a65","#a8e6cf","#7fd8be","#8ecdf0","#6aa8e8","#b39ddb","#f8bbd0","#d7ccc8","#9e9e9e","#424242","#000000"];
+  let colorTarget = "font_color";
+  const swBox = $("mmSwatches");
+  function renderSwatches() {
+    swBox.innerHTML = SWATCHES.map((c) =>
+      `<button type="button" class="mm-swatch${ep[colorTarget] === c ? " is-active" : ""}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join("");
+    $("mmCustomColor").value = ep[colorTarget];
+  }
+  swBox.addEventListener("click", (e) => {
+    const b = e.target.closest(".mm-swatch"); if (!b) return;
+    ep[colorTarget] = b.dataset.color;
+    if (colorTarget === "outline_color" && ep.outline_width === 0) { ep.outline_width = 1.5; }
+    ep.outline = ep.outline_width > 0 ? "on" : ep.outline;
+    clearPresetActive(); syncControls(); renderSwatches(); applyPreview(); syncToExportOpts();
+  });
+  $("mmColorTarget").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-target]"); if (!b) return;
+    colorTarget = b.dataset.target;
+    $("mmColorTarget").querySelectorAll("button").forEach((x) =>
+      x.classList.toggle("is-active", x === b));
+    renderSwatches();
+  });
+  $("mmCustomColor").addEventListener("input", (e) => {
+    ep[colorTarget] = e.target.value;
+    clearPresetActive(); syncControls(); renderSwatches(); applyPreview(); syncToExportOpts();
+  });
+  const _syncControls0 = syncControls;
+  syncControls = function () { _syncControls0(); renderSwatches();
+    $("mmFontOpts").querySelectorAll(".mm-opt").forEach((b) =>
+      b.classList.toggle("is-active", b.dataset.font === ep.font)); };
 
   syncControls();
   syncToExportOpts();
@@ -5504,6 +5584,42 @@
       });
       render();
     })();
+</script>
+
+<script>
+/* 历史记录：生成过的字幕存 localStorage，点开恢复不重新生成 */
+(function(){
+  var LS="miaomiao.history", list=document.getElementById("mmHistoryList"),
+      box=document.getElementById("mmHistory");
+  if(!list||!box) return;
+  function load(){ try{return JSON.parse(localStorage.getItem(LS)||"[]");}catch(_){return[];} }
+  function render(){
+    var h=load();
+    box.classList.toggle("is-hidden",!h.length);
+    list.innerHTML=h.map(function(it,i){
+      var d=new Date(it.time);
+      return '<button type="button" class="mm-history-item" data-i="'+i+'"><span>'+(it.name||"未命名视频")+' · '+it.segments.length+'句</span><small>'+(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,"0")+':'+String(d.getMinutes()).padStart(2,"0")+'</small></button>';
+    }).join("");
+  }
+  window.__mmSaveHistory=function(){
+    var st=window.__mmState; if(!st||!st.segments||!st.segments.length||st.usingMock) return;
+    var h=load().filter(function(it){return it.jobId!==st.jobId;});
+    h.unshift({jobId:st.jobId,name:(st.selectedFile&&st.selectedFile.name)||"视频",
+      time:Date.now(),segments:st.segments.map(function(s){return{start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined};})});
+    try{localStorage.setItem(LS,JSON.stringify(h.slice(0,20)));}catch(_){}
+    render();
+  };
+  list.addEventListener("click",function(e){
+    var b=e.target.closest(".mm-history-item"); if(!b) return;
+    var it=load()[Number(b.dataset.i)]; if(!it) return;
+    var st=window.__mmState; if(!st) return;
+    st.jobId=it.jobId; st.usingMock=false;
+    st.segments=it.segments.map(function(s,i){return{id:i,start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,isUserEdited:false};});
+    var btn=document.getElementById("mmEnterWatchBtn");
+    if(btn){btn.classList.add("is-ready");btn.click();}
+  });
+  render();
+})();
 </script>
 </body>
 </html>
