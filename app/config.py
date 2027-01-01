@@ -22,12 +22,13 @@ ALTERNATIVE_LANGUAGES = [
 ]
 QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
 QWEN_BASE_URL = os.getenv("QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
-QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen-flash")
+QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen3.8-flash")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_API_KEY_2 = os.getenv("GEMINI_API_KEY_2", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
-# AI refine after machine translation: gemini | off.
-# Auto-off when GEMINI_API_KEY is empty.
+# AI translation provider default: gemini | qwen | off.
+# Auto-off per provider when its API key is empty; keys only via env.
 REFINE_PROVIDER = os.getenv("REFINE_PROVIDER", "gemini").lower()
 REFINE_BATCH_SIZE = int(os.getenv("REFINE_BATCH_SIZE", "100"))
 REFINE_MAX_CHARS = int(os.getenv("REFINE_MAX_CHARS", "200000"))

@@ -133,17 +133,22 @@ def _process(job_id: str, src: Path):
 
         mode = _jobs.get(job_id, {}).get("translate_mode", "mt")
         glossary = _jobs.get(job_id, {}).get("glossary", "")
-        if mode == "ai" and adapters.refine_enabled():
+        ai_provider = adapters.resolve_ai_provider(
+            _jobs.get(job_id, {}).get("ai_provider", "gemini"))
+        if mode == "ai" and ai_provider:
             _set_job(job_id, progress=70, stage="translate",
-                     translate_provider="gemini-ai",
-                     refine_model=config.GEMINI_MODEL,
+                     translate_provider=f"{ai_provider}-ai",
+                     ai_provider_effective=ai_provider,
+                     refine_model=(config.QWEN_MODEL if ai_provider == "qwen"
+                                   else config.GEMINI_MODEL),
                      translate_mode_effective="ai")
             def _ai_progress(done, total):
                 _set_job(job_id, progress=70 + int(27 * done / max(total, 1)),
                          segments=[asdict(s) for s in segs])
             try:
                 n = adapters.ai_translate(segs, glossary,
-                                          on_progress=_ai_progress)
+                                          on_progress=_ai_progress,
+                                          provider=ai_provider)
             except Exception:  # noqa: BLE001 - AI must not fail the job
                 n = 0
                 adapters._mt_fallback([s for s in segs if not s.zh])
@@ -173,9 +178,10 @@ def health():
         "ok": True,
         "transcribe_provider": config.TRANSCRIBE_PROVIDER,
         "translate_provider": config.TRANSLATE_PROVIDER,
-        "refine_provider": config.REFINE_PROVIDER
-        if adapters.refine_enabled() else "off",
+        "refine_provider": adapters.resolve_ai_provider(
+            config.REFINE_PROVIDER) or "off",
         "ai_translate_available": adapters.refine_enabled(),
+        "ai_providers": adapters.ai_providers(),
         "mock_mode": config.TRANSCRIBE_PROVIDER == "mock"
         or config.TRANSLATE_PROVIDER == "mock",
         "max_upload_mb": config.MAX_UPLOAD_MB,
@@ -191,6 +197,7 @@ def health():
 async def create_job(file: UploadFile = File(...),
                      glossary: str | None = Form(None),
                      translate_mode: str | None = Form(None),
+                     ai_provider: str | None = Form(None),
                      invite_code: str | None = Form(None),
                      x_invite_code: str | None = Header(None)):
     _check_invite(x_invite_code, invite_code)
@@ -221,6 +228,7 @@ async def create_job(file: UploadFile = File(...),
             "created_at": time.time(),
             "glossary": (glossary or "")[:4000],
             "translate_mode": "ai" if translate_mode == "ai" else "mt",
+            "ai_provider": ai_provider if ai_provider in ("gemini", "qwen") else "gemini",
         }
         _save_jobs()
     threading.Thread(target=_process, args=(job_id, src), daemon=True).start()

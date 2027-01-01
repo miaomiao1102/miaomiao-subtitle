@@ -506,8 +506,26 @@ def translate(segs: list[Segment]) -> list[Segment]:
 # the Korean original directly in context batches; a failed batch
 # falls back to machine translation for that batch only.
 
-def refine_enabled() -> bool:
-    return config.REFINE_PROVIDER == "gemini" and bool(config.GEMINI_API_KEY)
+def ai_providers() -> dict:
+    """Which AI translation providers have a key configured (env only)."""
+    return {"gemini": bool(config.GEMINI_API_KEY),
+            "qwen": bool(config.QWEN_API_KEY)}
+
+
+def resolve_ai_provider(requested: str = "") -> str:
+    """Requested provider if it has a key, else the other one, else ''."""
+    avail = ai_providers()
+    req = requested if requested in avail else "gemini"
+    if avail.get(req):
+        return req
+    other = "qwen" if req == "gemini" else "gemini"
+    return other if avail.get(other) else ""
+
+
+def refine_enabled(provider: str = "") -> bool:
+    if provider:
+        return bool(ai_providers().get(provider))
+    return any(ai_providers().values())
 
 
 def _refine_prompt(segs: list[Segment], start: int, end: int,
@@ -564,11 +582,11 @@ def _parse_refine_json(text: str, valid: set[int]) -> dict[int, str]:
 
 
 def _refine_batch_gemini(segs: list[Segment], start: int, end: int,
-                         glossary: str, model: str = "") -> dict[int, str]:
+                         glossary: str, model: str = "", api_key: str = "") -> dict[int, str]:
     r = httpx.post(
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model or config.GEMINI_MODEL}:generateContent",
-        headers={"x-goog-api-key": config.GEMINI_API_KEY},
+        headers={"x-goog-api-key": api_key or config.GEMINI_API_KEY},
         json={
             "contents": [{"parts": [{"text": _refine_prompt(
                 segs, start, end, glossary)}]}],
@@ -581,6 +599,24 @@ def _refine_batch_gemini(segs: list[Segment], start: int, end: int,
     )
     r.raise_for_status()
     text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    return _parse_refine_json(text, set(range(start, end)))
+
+
+def _refine_batch_qwen(segs: list[Segment], start: int, end: int,
+                       glossary: str) -> dict[int, str]:
+    """Same prompt/JSON contract as Gemini, via Qwen OpenAI-compatible API."""
+    r = httpx.post(
+        f"{config.QWEN_BASE_URL}/chat/completions",
+        headers={"Authorization": f"Bearer {config.QWEN_API_KEY}"},
+        json={"model": config.QWEN_MODEL,
+              "messages": [{"role": "user", "content": _refine_prompt(
+                  segs, start, end, glossary)}],
+              "temperature": 0.3,
+              "enable_thinking": False},
+        timeout=config.REFINE_TIMEOUT_SEC,
+    )
+    r.raise_for_status()
+    text = r.json()["choices"][0]["message"]["content"]
     return _parse_refine_json(text, set(range(start, end)))
 
 
@@ -601,7 +637,7 @@ def _mt_fallback(batch_segs: list[Segment]):
 
 
 def ai_translate(segs: list[Segment], glossary: str = "",
-                 on_progress=None) -> int:
+                 on_progress=None, provider: str = "gemini") -> int:
     """AI-translate ko -> zh directly (no machine translation first),
     ~40 lines per batch with context. A failed batch falls back to
     machine translation for that batch only. Returns AI-translated count.
@@ -610,21 +646,40 @@ def ai_translate(segs: list[Segment], glossary: str = "",
     if not segs or total_chars > config.REFINE_MAX_CHARS:
         _mt_fallback(segs)
         return 0
+    provider = resolve_ai_provider(provider)
+    if not provider:
+        _mt_fallback(segs)
+        return 0
     done = 0
     batch = max(1, config.REFINE_BATCH_SIZE)
     for start in range(0, len(segs), batch):
         end = min(start + batch, len(segs))
-        try:
-            out = _refine_batch_gemini(segs, start, end, glossary)
-        except Exception:  # noqa: BLE001 - timeout/429/bad JSON
-            out = {}
-            # Free-tier daily quota on the main model is tiny (20/day);
-            # retry once on the Lite model (500/day) before MT fallback.
+        out = {}
+        # Try chosen provider, then the other AI provider, then MT.
+        order = [provider] + [p for p in ("gemini", "qwen") if p != provider]
+        for prov in order:
+            if not ai_providers().get(prov):
+                continue
             try:
-                out = _refine_batch_gemini(
-                    segs, start, end, glossary,
-                    model=config.GEMINI_FALLBACK_MODEL)
-            except Exception:  # noqa: BLE001
+                if prov == "qwen":
+                    out = _refine_batch_qwen(segs, start, end, glossary)
+                else:
+                    try:
+                        out = _refine_batch_gemini(segs, start, end, glossary)
+                    except Exception:  # noqa: BLE001 - quota/model retry
+                        try:
+                            out = _refine_batch_gemini(
+                                segs, start, end, glossary,
+                                model=config.GEMINI_FALLBACK_MODEL)
+                        except Exception:  # noqa: BLE001
+                            if not config.GEMINI_API_KEY_2:
+                                raise
+                            # Second free key: its own daily quota.
+                            out = _refine_batch_gemini(
+                                segs, start, end, glossary,
+                                api_key=config.GEMINI_API_KEY_2)
+                break
+            except Exception:  # noqa: BLE001 - timeout/429/bad JSON
                 out = {}
         missing = [segs[i] for i in range(start, end) if i not in out]
         if missing:
@@ -646,4 +701,5 @@ def refine(segs: list[Segment], glossary: str = "",
     """Back-compat alias for ai_translate."""
     if not refine_enabled():
         return 0
-    return ai_translate(segs, glossary, on_progress)
+    return ai_translate(segs, glossary, on_progress,
+                        provider=config.REFINE_PROVIDER)

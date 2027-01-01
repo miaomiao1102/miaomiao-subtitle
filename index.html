@@ -2559,6 +2559,13 @@
     .translate-mode-btn.is-active{background:linear-gradient(135deg,#f78fb8,#ec6fa5);color:#fff;
       box-shadow:0 4px 14px rgba(236,111,165,.4)}
     .translate-mode-hint{font-size:12px;color:#c9a3b4}
+    .ai-provider-btn{border:none;cursor:pointer;padding:6px 14px;border-radius:999px;
+      background:#fff;color:#c2547e;font-size:13px;font-weight:600;
+      box-shadow:inset 0 0 0 1.5px #f6c9da,0 2px 8px rgba(236,120,165,.14);transition:all .18s}
+    .ai-provider-btn.is-active{background:#f78fb8;color:#fff;box-shadow:0 3px 10px rgba(236,111,165,.35)}
+    .ai-provider-btn.is-disabled{opacity:.38;cursor:not-allowed}
+    .ai-provider-wrap{display:inline-flex;align-items:center;gap:6px}
+    .ai-provider-wrap.is-hidden{display:none}
 </style>
 </head>
 <body>
@@ -2609,6 +2616,10 @@
           <span class="translate-mode-label">翻译方式</span>
           <button type="button" class="translate-mode-btn" data-translate-mode="ai">✦ AI翻译</button>
           <button type="button" class="translate-mode-btn" data-translate-mode="mt">机翻</button>
+          <span class="ai-provider-wrap" id="aiProviderWrap">
+            <button type="button" class="ai-provider-btn" data-ai-provider="gemini">哈基米</button>
+            <button type="button" class="ai-provider-btn" data-ai-provider="qwen">千问</button>
+          </span>
           <span class="translate-mode-hint" id="translateModeHint"></span>
         </div>
 
@@ -3561,7 +3572,7 @@
           const res = await fetch(API_BASE + "/api/health", { signal: controller.signal });
           clearTimeout(timer);
           if (res.ok) {
-            try { const h = await res.json(); state.inviteRequired = !!h.invite_required; window.__mmAiAvailable = !!h.ai_translate_available; if(window.__mmRenderTranslateMode) window.__mmRenderTranslateMode(); } catch (_) {}
+            try { const h = await res.json(); state.inviteRequired = !!h.invite_required; window.__mmAiAvailable = !!h.ai_translate_available; window.__mmAiProviders = h.ai_providers || null; if(window.__mmRenderTranslateMode) window.__mmRenderTranslateMode(); } catch (_) {}
             state.backendHealthy = true;
             dom.apiHealthBadge.textContent = "后端在线";
             dom.apiHealthBadge.className = "health-pill is-online";
@@ -3768,6 +3779,7 @@
             if (inviteCode) fd.append("invite_code", inviteCode);
             if (glossary) fd.append("glossary", glossary);
             fd.append("translate_mode", window.__mmTranslateMode ? window.__mmTranslateMode() : "ai");
+            fd.append("ai_provider", window.__mmAiProvider ? window.__mmAiProvider() : "gemini");
 
             const res = await fetch(API_BASE + "/api/jobs", { method: "POST", headers: inviteHeaders(), body: fd });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -5190,21 +5202,40 @@
 <script>
     /* 翻译方式：机翻 / AI翻译，默认 AI，localStorage 记住 */
     (function(){
-      var LS="miaomiao.translateMode";
-      var mode="ai";
-      try{ var saved=localStorage.getItem(LS); if(saved==="ai"||saved==="mt") mode=saved; }catch(_){}
+      var LS="miaomiao.translateMode", LSP="miaomiao.aiProvider";
+      var mode="ai", provider="gemini";
+      try{ var saved=localStorage.getItem(LS); if(saved==="ai"||saved==="mt") mode=saved;
+           var sp=localStorage.getItem(LSP); if(sp==="gemini"||sp==="qwen") provider=sp; }catch(_){}
       window.__mmTranslateMode=function(){ return mode; };
-      window.__mmAiAvailable=null;
+      window.__mmAiProvider=function(){ return provider; };
+      window.__mmAiAvailable=null; window.__mmAiProviders=null;
       function render(){
         document.querySelectorAll("[data-translate-mode]").forEach(function(b){
           b.classList.toggle("is-active", b.getAttribute("data-translate-mode")===mode);
         });
+        var wrap=document.getElementById("aiProviderWrap");
+        if(wrap) wrap.classList.toggle("is-hidden", mode!=="ai");
+        var provs=window.__mmAiProviders;
+        document.querySelectorAll("[data-ai-provider]").forEach(function(b){
+          var p=b.getAttribute("data-ai-provider");
+          b.classList.toggle("is-active", p===provider);
+          b.classList.toggle("is-disabled", !!(provs && provs[p]===false));
+        });
         var hint=document.getElementById("translateModeHint");
         if(hint){
-          hint.textContent = (mode==="ai" && window.__mmAiAvailable===false)
-            ? "后端未开 AI，将自动机翻" : (mode==="ai" ? "直接 AI 翻原文，质量更好" : "谷歌机翻，快");
+          if(mode!=="ai") hint.textContent="谷歌机翻，快";
+          else if(window.__mmAiAvailable===false) hint.textContent="后端未开 AI，将自动机翻";
+          else if(provs && provs[provider]===false) hint.textContent="所选 AI 未开通，将自动切换另一个";
+          else hint.textContent="直接 AI 翻原文，质量更好";
         }
       }
+      document.querySelectorAll("[data-ai-provider]").forEach(function(b){
+        b.addEventListener("click",function(){
+          provider=b.getAttribute("data-ai-provider");
+          try{ localStorage.setItem(LSP,provider); }catch(_){}
+          render();
+        });
+      });
       window.__mmRenderTranslateMode=render;
       document.querySelectorAll("[data-translate-mode]").forEach(function(b){
         b.addEventListener("click",function(){
