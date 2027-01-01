@@ -593,6 +593,7 @@ def _refine_batch_gemini(segs: list[Segment], start: int, end: int,
             "generationConfig": {
                 "temperature": 0.3,
                 "responseMimeType": "application/json",
+                "thinkingConfig": {"thinkingLevel": "high"},
             },
         },
         timeout=config.REFINE_TIMEOUT_SEC,

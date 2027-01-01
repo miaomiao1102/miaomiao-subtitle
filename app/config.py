@@ -32,7 +32,7 @@ GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
 REFINE_PROVIDER = os.getenv("REFINE_PROVIDER", "gemini").lower()
 REFINE_BATCH_SIZE = int(os.getenv("REFINE_BATCH_SIZE", "100"))
 REFINE_MAX_CHARS = int(os.getenv("REFINE_MAX_CHARS", "200000"))
-REFINE_TIMEOUT_SEC = float(os.getenv("REFINE_TIMEOUT_SEC", "60"))
+REFINE_TIMEOUT_SEC = float(os.getenv("REFINE_TIMEOUT_SEC", "180"))
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 # On-screen OCR: auto (tesseract kor if installed, else mock) | tesseract | mock
 OCR_PROVIDER = os.getenv("OCR_PROVIDER", "auto").lower()

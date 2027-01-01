@@ -55,6 +55,10 @@ def _ass_escape(text: str) -> str:
 FONT_SIZES = {"small": 81, "medium": 100, "large": 127}  # % of base
 BASE_FONT_RATIO = 0.052  # of frame height at 100%
 FONTS = {"sans": "Noto Sans CJK SC", "serif": "Noto Serif CJK SC"}
+# libass treats ASS Fontsize as the font line height (ascent+descent
+# = 1.448em for Noto CJK), so glyphs render at Fontsize/1.448.
+# Scale up so burned glyph size equals the web preview font-size.
+ASS_FONT_SCALE = 1.448
 # ASS colours are &HAABBGGRR (alpha 00=opaque, FF=transparent).
 # BorderStyle=3: opaque box, box colour = OutlineColour, padding = Outline.
 STYLES = {
@@ -135,7 +139,7 @@ PRESET_CUSTOM = {
 CUSTOM_FIELDS = {"box", "box_color", "box_opacity", "box_radius",
                  "font_color", "font_size", "weight", "font",
                  "outline", "outline_color", "outline_width", "shadow",
-                 "shadow_strength", "line_spacing"}
+                 "shadow_strength", "line_spacing", "font_weight"}
 _HEX_RE = re.compile(r"^#?[0-9a-fA-F]{6}$")
 
 
@@ -175,7 +179,7 @@ def validate_custom(custom) -> dict:
     for field, lo, hi in (("box_opacity", 0, 100), ("box_radius", 0, 40),
                           ("outline_width", 0, 6), ("font_size", 30, 200),
                           ("shadow_strength", 0, 10),
-                          ("line_spacing", 0.8, 2.0)):
+                          ("line_spacing", 0.8, 2.0), ("font_weight", 100, 900)):
         if field in custom:
             try:
                 v = float(custom[field])
@@ -200,7 +204,8 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
            font_size="medium", position: str = "bottom",
            width: int = 1280, height: int = 720,
            style: str = "outline", font: str = "sans",
-           weight: str = "bold", onscreen: list | None = None,
+           weight: str = "bold", font_weight: float | None = None,
+           onscreen: list | None = None,
            custom: dict | None = None,
            pos_x: float | None = None, pos_y: float | None = None,
            font_ratio: float | None = None) -> str:
@@ -231,10 +236,14 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
         merged.update(cust)
         font = merged.pop("font", font)
         weight = merged.pop("weight", weight)
+        if "font_weight" in merged:
+            font_weight = merged.pop("font_weight")
         if "font_size" in merged:
             font_size = merged.pop("font_size")
         pct = _font_pct(font_size)
         zh_px = max(10, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
+        _fw = float(font_weight) if font_weight else {"normal": 400, "bold": 700, "extrabold": 900}.get(weight, 700)
+        _faux = round(max(0.0, _fw - 700) / 200 * 0.02 * zh_px, 2)
         primary = _ass_color(merged["font_color"])
         _ss = float(merged.get("shadow_strength", 3))
         shadow_px = (max(1, round(zh_px * 0.02 * _ss))
@@ -250,9 +259,9 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
             back_col = "&H64000000"
             if merged["outline"] == "on" and merged["outline_width"] > 0:
                 outline = max(1, round(merged["outline_width"]
-                                       * height / 720 * 1.5))
-                if weight == "extrabold":
-                    outline += max(1, round(zh_px * 0.03))
+                                       * height / 720 * 1.5)) + _faux
+            elif _faux > 0:
+                outline, outline_col = _faux, primary
             else:
                 outline = 0
         st = dict(primary=primary, outline_col=outline_col,
@@ -261,19 +270,19 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
     else:
         pct = _font_pct(font_size)
         zh_px = max(10, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
+        _fw = float(font_weight) if font_weight else {"normal": 400, "bold": 700, "extrabold": 900}.get(weight, 700)
+        _faux = round(max(0.0, _fw - 700) / 200 * 0.02 * zh_px, 2)
         st = STYLES.get(style, STYLES["outline"])
         if st["border_style"] == 3:
             outline = max(6, round(zh_px * 0.28))
         elif style in ("soft_shadow", "plain_white"):
-            outline = 0
+            outline = _faux
+            if _faux > 0:
+                st = dict(st, outline_col=st["primary"])
         elif style in ("thin_outline", "pink_white", "yellow_black"):
-            outline = max(1, round(1.5 * height / 720 * 1.5))
-            if weight == "extrabold":
-                outline += max(1, round(zh_px * 0.03))
+            outline = max(1, round(1.5 * height / 720 * 1.5)) + _faux
         else:
-            outline = max(2, round(zh_px * (0.13 if style == "yellow_text" else 0.09)))
-            if weight == "extrabold":
-                outline += max(1, round(zh_px * 0.03))
+            outline = max(2, round(zh_px * (0.13 if style == "yellow_text" else 0.09))) + _faux
     align = 8 if position == "top" else 2
     if position == "bottom" and lang in ("bilingual", "zh"):
         # Chinese goes under the original on-screen Korean, hugging the
@@ -282,8 +291,11 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
     else:
         margin_v = max(16, round(height * 0.045))
     margin_lr = max(20, round(width * 0.04))
-    bold = WEIGHTS.get(weight, -1)
-    scale_x = 104 if weight == "extrabold" else 100
+    # Server Noto CJK has only Regular/Bold: glyph steps at 550,
+    # weight above 700 thickens outline (see _faux).
+    _fw = float(font_weight) if font_weight else {"normal": 400, "bold": 700, "extrabold": 900}.get(weight, 700)
+    bold = -1 if _fw >= 550 else 0
+    scale_x = 100
     font_name = FONTS.get(font, FONTS["sans"])
     header = f"""[Script Info]
 Title: Export subtitles
@@ -296,16 +308,21 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Onscreen,{font_name},{max(12, round(height * 0.034))},&H00FFFFFF,&H000000FF,&H80000000,&H80000000,-1,0,0,0,100,100,0,0,3,{max(4, round(height * 0.012))},0,8,{margin_lr},{margin_lr},{margin_v},1
-Style: Default,{font_name},{zh_px},{st['primary']},&H000000FF,{st['outline_col']},{st['back_col']},{bold},0,0,0,{scale_x},100,0,0,{st['border_style']},{outline},{st['shadow']},{align},{margin_lr},{margin_lr},{margin_v},1
+Style: Default,{font_name},{round(zh_px * ASS_FONT_SCALE)},{st['primary']},&H000000FF,{st['outline_col']},{st['back_col']},{bold},0,0,0,{scale_x},100,0,0,{st['border_style']},{outline},{st['shadow']},{align},{margin_lr},{margin_lr},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     ko_px = max(8, round(zh_px * 0.75))
+    ko_fs = round(ko_px * ASS_FONT_SCALE)
     pos_tag = ""
+    # libass centres the 1.448em line box, so the glyph visual centre
+    # lands ~0.085em below \pos (measured 720p: +3-4px at 100% size).
+    # Shift up so burn-in matches the CSS preview centre (<=1px).
+    pos_dy = round(zh_px * 0.085)
     if pos_x is not None and pos_y is not None:
         px = round(min(100.0, max(0.0, float(pos_x))) / 100 * width)
-        py = round(min(100.0, max(0.0, float(pos_y))) / 100 * height)
+        py = round(min(100.0, max(0.0, float(pos_y))) / 100 * height) - pos_dy
         pos_tag = f"{{\\an5\\pos({px},{py})}}"
     line_spacing = float((cust or {}).get("line_spacing", 1.3)) \
         if cust else 1.3
@@ -317,12 +334,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             text = _ass_escape(seg.zh)
         else:  # bilingual: Chinese main + Korean below at 0.75x
             zh_t, ko_t = _ass_escape(seg.zh), _ass_escape(seg.ko)
-            text = zh_t + (f"\\N{{\\fs{ko_px}}}{ko_t}" if ko_t else "")
+            text = zh_t + (f"\\N{{\\fs{ko_fs}}}{ko_t}" if ko_t else "")
         if not text.strip("\\N{}fs0123456789 "):
             continue
-        if pos_tag and lang == "bilingual" and _ass_escape(seg.ko):
+        if pos_tag and lang == "bilingual" and _ass_escape(seg.ko) and st["border_style"] != 3:
             # Line spacing: two events, centres offset by line heights.
-            cy = round(min(100.0, max(0.0, float(pos_y))) / 100 * height)
+            cy = round(min(100.0, max(0.0, float(pos_y))) / 100 * height) - pos_dy
             cx = round(min(100.0, max(0.0, float(pos_x))) / 100 * width)
             gap = (line_spacing - 1.0) * zh_px
             zh_y = round(cy - (ko_px + gap) / 2)
@@ -334,7 +351,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             events.append(
                 f"Dialogue: 0,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"
                 f"Default,,0,0,0,,{{\\an5\\pos({cx},{ko_y})}}"
-                f"{{\\fs{ko_px}}}{_ass_escape(seg.ko)}")
+                f"{{\\fs{ko_fs}}}{_ass_escape(seg.ko)}")
             continue
         events.append(
             f"Dialogue: 0,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"

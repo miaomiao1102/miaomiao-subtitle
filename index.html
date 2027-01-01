@@ -2480,21 +2480,24 @@
     .mm-view.is-open{display:flex;flex-direction:column}
     .mm-back{position:absolute;top:calc(10px + var(--safe-top,0px));left:12px;z-index:8;width:38px;height:38px;border-radius:50%;border:none;background:#fff;color:#d96b95;font-size:24px;line-height:1;font-weight:600;box-shadow:0 3px 12px rgba(239,127,168,.28),0 1px 4px rgba(30,35,45,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 2px 3px 0}
     /* 导出界面：舞台锁死，body 不滚，只有参数面板内部滚 */
-    .mm-export-layout{flex:1 1 auto;min-height:0;display:grid;grid-template-rows:minmax(0,7fr) minmax(0,3fr)}
-    .mm-stage-area{position:relative;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff7fa,#fdf0f5);overflow:hidden;padding:10px;box-sizing:border-box}
+    .mm-export-layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+    .mm-stage-area{position:relative;flex:none;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff7fa,#fdf0f5);overflow:hidden;padding:10px;box-sizing:border-box}
     .mm-frame{position:relative;flex:none;background:#22262e;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(30,35,45,.20)}
     .mm-frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
     .mm-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:rgba(255,255,255,.78);font-size:14px;text-align:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,#333a47 0%,#1d2129 78%)}
     .mm-placeholder .mm-ph-big{font-size:36px}
-    .mm-caption{position:absolute;left:50%;top:86%;transform:translate(-50%,-50%);width:max-content;max-width:94%;text-align:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:.14em .5em;border-radius:10px;z-index:3;will-change:left,top}
+    .mm-burn-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;z-index:2;pointer-events:none}
+    .mm-caption{position:absolute;left:50%;top:86%;transform:translate(-50%,-50%);width:max-content;max-width:92%;text-align:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:0;border-radius:0;z-index:3;will-change:left,top;font-family:'Noto Sans CJK SC','Noto Sans CJK KR','PingFang SC',sans-serif;line-height:1;overflow-wrap:break-word}
+    .mm-caption .mm-zh,.mm-caption .mm-ko{line-height:1}
+    .mm-caption.mm-box .mm-zh,.mm-caption.mm-box .mm-ko{display:block;width:max-content;max-width:100%;margin-left:auto;margin-right:auto;box-sizing:border-box}
     .mm-caption:active{cursor:grabbing}
-    .mm-caption .mm-ko{font-size:.75em;opacity:.94}
+    .mm-caption .mm-ko{font-size:.75em}
     .mm-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#c05a84;font-size:11.5px;font-weight:600;padding:5px 13px;border-radius:999px;pointer-events:none;z-index:4;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.16);opacity:0;transition:opacity .35s}
     .mm-hint.is-show{opacity:1}
     .mm-play-fab{position:absolute;right:10px;bottom:10px;z-index:4;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.88);color:#c05a84;font-size:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;padding:0}
-    .mm-params{min-height:0;min-width:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(239,127,168,.14);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden}
+    .mm-params{flex:1 1 auto;min-height:0;min-width:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(239,127,168,.14);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden}
     .mm-params-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 16px 10px;display:flex;flex-direction:column;gap:13px}
-    .mm-params-foot{flex:none;padding:8px 16px calc(12px + var(--safe-bottom,0px));display:flex;flex-direction:column;gap:8px;background:#fff;box-shadow:0 -4px 14px rgba(239,127,168,.12)}
+    .mm-params-foot{flex:none;padding:6px 16px calc(8px + var(--safe-bottom,0px));display:flex;flex-direction:row;gap:8px;background:#fff;box-shadow:0 -4px 14px rgba(239,127,168,.12)}
     .mm-progress{display:flex;align-items:center;gap:9px;flex:none}
     .mm-progress button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;width:34px;height:30px;cursor:pointer;font-size:12px;flex:none;padding:0}
     .mm-progress input[type=range]{flex:1;accent-color:#ef7fa8;min-width:0;height:22px}
@@ -2522,11 +2525,11 @@
     .mm-pos-row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#8c94a3}
     .mm-pos-row button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;padding:6px 14px;cursor:pointer;font-size:12.5px}
     .mm-status{font-size:12.5px;color:#8c94a3;text-align:center;min-height:16px}
-    .mm-export-btn{border:none;background:#ef7fa8;color:#fff;font-size:16px;font-weight:700;border-radius:999px;padding:15px;cursor:pointer;box-shadow:0 6px 20px rgba(239,127,168,.45);flex:none}
+    .mm-export-btn{border:none;background:#ef7fa8;color:#fff;font-size:14px;font-weight:700;border-radius:999px;padding:8px 10px;cursor:pointer;box-shadow:0 4px 14px rgba(239,127,168,.45);flex:1 1 0;min-width:0;white-space:nowrap}
     .mm-export-btn:active{background:#e56a9a}
-    .mm-download-btn{border:none;background:#fdf0f5;color:#c05a84;font-size:15px;font-weight:700;border-radius:999px;padding:13px;cursor:pointer;flex:none}
+    .mm-download-btn{border:none;background:#fdf0f5;color:#c05a84;font-size:14px;font-weight:700;border-radius:999px;padding:8px 10px;cursor:pointer;flex:1 1 0;min-width:0;white-space:nowrap}
     @media (orientation:landscape){
-      .mm-export-layout{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
+      .mm-export-layout{flex-direction:row}.mm-stage-area{height:auto!important}
       .mm-params{border-radius:22px 0 0 22px;box-shadow:-6px 0 24px rgba(239,127,168,.14)}
       .mm-presets{grid-template-columns:repeat(2,1fr)}
     }
@@ -2884,6 +2887,7 @@
             <div class="mm-ph-big">🎬</div>
             <div>上传视频、开始出字后<br>在这里实时预览字幕效果</div>
           </div>
+          <img id="mmBurnFrame" class="mm-burn-frame" alt="" />
           <div id="mmCaption" class="mm-caption">
             <div class="mm-zh">大家好，谢谢你们今天也来。</div>
             <div class="mm-ko">안녕하세요, 오늘도 와줘서 고마워요.</div>
@@ -2922,11 +2926,8 @@
           <input id="mmFontSize" type="range" min="30" max="200" step="5" value="100" aria-label="字号" />
           <span class="mm-val" id="mmFontSizeVal">100%</span></div>
         <div class="mm-row"><span class="mm-name">字重</span>
-          <div class="mm-opts" id="mmWeightOpts">
-            <button type="button" class="mm-opt" data-weight="normal" style="font-weight:400">细</button>
-            <button type="button" class="mm-opt is-active" data-weight="bold" style="font-weight:700">中</button>
-            <button type="button" class="mm-opt" data-weight="extrabold" style="font-weight:900">粗</button>
-          </div></div>
+          <input id="mmFontWeight" type="range" min="100" max="900" step="10" value="700" aria-label="字重" />
+          <span class="mm-val" id="mmFontWeightVal">700</span></div>
         <div class="mm-row"><span class="mm-name">文字颜色</span>
           <input id="mmFontColor" type="color" value="#ffffff" aria-label="文字颜色" />
           <span class="mm-name" style="width:auto">描边颜色</span>
@@ -3662,42 +3663,42 @@
       /* 预制爱豆词库：按团选择。成员格式 "中文名|韩文名|英文名" */
       const COMMON_FANDOM_WORDS = "回归, 泡泡, 签售, 直播, 打歌, 待机室, 安可, 应援, 饭撒, 小卡, 专辑, 演唱会, 粉丝见面会, 综艺, 花絮, 练习室, 宿舍, 经纪人, 队长, 忙内";
       const IDOL_GROUPS = [
-        { en:"BTS", zh:"防弹少年团", ko:"방탄소년단", fandom:"ARMY 阿米", members:["金南俊|김남준|RM","金硕珍|김석진|Jin","闵玧其|민윤기|SUGA","郑号锡|정호석|j-hope","朴智旻|박지민|Jimin","金泰亨|김태형|V","田柾国|전정국|Jung Kook"] },
-        { en:"SEVENTEEN", zh:"次人", ko:"세븐틴", fandom:"CARAT 克拉", members:["崔胜澈|최승철|S.COUPS","尹净汉|윤정한|JEONGHAN","洪知秀|홍지수|JOSHUA","文俊辉|문준휘|JUN","权顺荣|권순영|HOSHI","全圆佑|전원우|WONWOO","李知勋|이지훈|WOOZI","徐明浩|서명호|THE 8","金珉奎|김민규|MINGYU","李硕珉|이석민|DK","夫胜宽|부승관|SEUNGKWAN","崔韩率|최한솔|VERNON","李灿|이찬|DINO"] },
-        { en:"Stray Kids", zh:"迷孩", ko:"스트레이 키즈", fandom:"STAY", members:["方灿|방찬|Bang Chan","李旻浩|이민호|Lee Know","徐彰彬|서창빈|Changbin","黄铉辰|황현진|Hyunjin","韩知城|한지성|HAN","李龙馥|이용복|Felix","金昇玟|김승민|Seungmin","梁精寅|양정인|I.N"] },
-        { en:"ENHYPEN", zh:"符", ko:"엔하이픈", fandom:"ENGENE 引擎", members:["梁祯元|양정원|JUNGWON","朴综星|박종성|JAY","沈载伦|심재윤|JAKE","朴成训|박성훈|SUNGHOON","金善禹|김선우|SUNOO","西村力|니시무라 리키|NI-KI"] },
-        { en:"TXT", zh:"档", ko:"투모로우바이투게더", fandom:"MOA", members:["崔秀彬|최수빈|SOOBIN","崔然竣|최연준|YEONJUN","崔杋圭|최범규|BEOMGYU","姜太显|강태현|TAEHYUN","休宁凯|휴닝카이|HUENINGKAI"] },
-        { en:"NCT 127", zh:"数队", ko:"엔시티 127", fandom:"NCTzen 西珍妮", members:["徐英浩|서영호|JOHNNY","中本悠太|나카모토 유타|YUTA","金道英|김동영|DOYOUNG","郑在玹|정재현|JAEHYUN","金廷祐|김정우|JUNGWOO","李马克|이마크|MARK","李东赫|이동혁|HAECHAN","李泰容|이태용|TAEYONG"] },
-        { en:"NCT DREAM", zh:"梦队", ko:"엔시티 드림", fandom:"NCTzen 西珍妮", members:["黄仁俊|황인준|RENJUN","李帝努|이제노|JENO","李东赫|이동혁|HAECHAN","罗渽民|나재민|JAEMIN","钟辰乐|종천러|CHENLE","朴志晟|박지성|JISUNG"] },
-        { en:"NCT WISH", zh:"愿队", ko:"엔시티 위시", fandom:"NCTzen 西珍妮", members:["吴是温|오시온|SION","前田陆|마에다 리쿠|RIKU","得能勇志|토쿠노 유우시|YUSHI","金栽禧|김재희|JAEHEE","广濑辽|히로세 료|RYO","藤永咲哉|후지나가 사쿠야|SAKUYA"] },
-        { en:"EXO", zh:"茶蛋", ko:"엑소", fandom:"EXO-L 爱丽", members:["金俊勉|김준면|SUHO","金珉锡|김민석|XIUMIN","张艺兴|장이씽|LAY","边伯贤|변백현|BAEKHYUN","金钟大|김종대|CHEN","朴灿烈|박찬열|CHANYEOL","都暻秀|도경수|D.O.","金钟仁|김종인|KAI","吴世勋|오세훈|SEHUN"] },
-        { en:"ATEEZ", zh:"梯子", ko:"에이티즈", fandom:"ATINY", members:["金弘中|김홍중|HONGJOONG","朴星化|박성화|SEONGHWA","丁润浩|정윤호|YUNHO","姜吕尚|강여상|YEOSANG","崔伞|최산|SAN","宋旼琦|송민기|MINGI","郑友荣|정우영|WOOYOUNG","崔钟浩|최종호|JONGHO"] },
-        { en:"TREASURE", zh:"盒", ko:"트레저", fandom:"TREASURE MAKER", members:["崔玹硕|최현석|CHOI HYUN SUK","朴志焄|박지훈|JIHOON","金本芳典|카네모토 요시노리|YOSHI","金俊奎|김준규|JUNKYU","尹材赫|윤재혁|YOON JAE HYUK","滨田朝光|하마다 아사히|ASAHI","金道荣|김도영|DOYOUNG","渡边温斗|와타나베 하루토|HARUTO","朴炡禹|박정우|PARK JEONG WOO","苏庭焕|소정환|SO JUNG HWAN"] },
-        { en:"THE BOYZ", zh:"得比", ko:"더보이즈", fandom:"THE B 得比", members:["李上渊|이상연|SANGYEON","裴俊英|배준영|JACOB","金泳勋|김영훈|YOUNGHOON","李在贤|이재현|HYUNJAE","李柱延|이주연|JUYEON","文炯书|문형서|KEVIN","崔澯熙|최찬희|NEW","池昌民|지창민|Q","金善旴|김선우|SUNWOO","孙英宰|손영재|ERIC"] },
-        { en:"ZEROBASEONE", zh:"昼", ko:"제로베이스원", fandom:"ZEROSE", members:["章昊|장하오|ZHANG HAO","成韩彬|성한빈|SUNG HAN BIN","石马修|석매튜|SEOK MATTHEW","沈泉锐|심천예|RICKY","朴乾旭|박건욱|PARK GUN WOOK","金泰来|김태래|KIM TAE RAE","金奎彬|김규빈|KIM GYU VIN","韩维辰|한유진|HAN YU JIN","金地雄|김지웅|KIM JI WOONG"] },
-        { en:"AND2BLE", zh:"", ko:"앤투블", fandom:"", members:["章昊|장하오|ZHANG HAO","刘昇彦|유승언|YOO SEUNG EON","沈泉锐|심천예|RICKY","金奎彬|김규빈|KIM GYU VIN","韩维辰|한유진|HAN YU JIN"] },
-        { en:"ALPHA DRIVE ONE", zh:"", ko:"알파드라이브원", fandom:"", members:[] },
-        { en:"RIIZE", zh:"椅子", ko:"라이즈", fandom:"BRIIZE", members:["大崎将太郎|오사키 쇼타로|SHOTARO","宋银硕|송은석|EUNSEOK","郑成灿|정성찬|SUNGCHAN","朴元彬|박원빈|WONBIN","李炤熙|이소희|SOHEE","李灿荣|이찬영|ANTON"] },
-        { en:"TWS", zh:"吐司", ko:"투어스", fandom:"42", members:["申惟|신유|SHINYU","金道勋|김도훈|DOHOON","崔英宰|최영재|YOUNGJAE","韩振|한진|HANJIN","韩志薰|한지훈|JIHOON","李炅潣|이경민|KYUNGMIN"] },
-        { en:"BOYNEXTDOOR", zh:"门童", ko:"보이넥스트도어", fandom:"ONEDOOR", members:["朴成淏|박성호|SUNGHO","李常赫|이상혁|RIWOO","明宰铉|명재현|JAEHYUN","汉东旼|한동민|TAESAN","金桐儇|김동현|LEEHAN","金云鹤|김운학|WOONHAK"] },
-        { en:"CORTIS", zh:"", ko:"코르티스", fandom:"", members:[] },
-        { en:"P1Harmony", zh:"皮万", ko:"피원하모니", fandom:"P1ece", members:["崔太洋|최태양|KEEHO","尹起昊|윤기호|THEO","崔智雄|최지웅|JIUNG","黄寅拓|황인탁|INTAK","白翔太|하쿠 쇼타|SOUL","金钟燮|김종섭|JONGSEOB"] },
-        { en:"BLACKPINK", zh:"墨", ko:"블랙핑크", fandom:"BLINK", members:["金智秀|김지수|JISOO","金珍妮|김제니|JENNIE","朴彩英|박채영|ROSÉ","Lisa|리사|LISA"] },
-        { en:"TWICE", zh:"兔", ko:"트와이스", fandom:"ONCE 万斯", members:["林娜琏|임나연|NAYEON","俞定延|유정연|JEONGYEON","平井桃|히라이 모모|MOMO","凑崎纱夏|미나토자키 사나|SANA","朴志效|박지효|JIHYO","名井南|묘이 미나|MINA","金多贤|김다현|DAHYUN","孙彩瑛|손채영|CHAEYOUNG","周子瑜|저우쯔위|TZUYU"] },
-        { en:"aespa", zh:"吒", ko:"에스파", fandom:"MY", members:["柳智敏|유지민|KARINA","内永枝利|우치나가 에리|GISELLE","金玟庭|김민정|WINTER","宁艺卓|닝이줘|NINGNING"] },
-        { en:"IVE", zh:"芙", ko:"아이브", fandom:"DIVE", members:["安兪真|안유진|YUJIN","金秋天|김가을|GAEUL","直井怜|나오이 레이|REI","张元英|장원영|WONYOUNG","金志垣|김지원|LIZ","李贤瑞|이현서|LEESEO"] },
-        { en:"NewJeans", zh:"鲸", ko:"뉴진스", fandom:"Bunnies", members:["金玟池|김민지|MINJI","范玉欣|팜 하니|HANNI","牟智慧|모지혜|DANIELLE","姜谐潾|강해린|HAERIN","李惠仁|이혜인|HYEIN"] },
-        { en:"LE SSERAFIM", zh:"炽", ko:"르세라핌", fandom:"FEARNOT", members:["宫脇咲良|미야와키 사쿠라|SAKURA","金采源|김채원|CHAEWON","许允真|허윤진|YUNJIN","中村一叶|나카무라 카즈하|KAZUHA","洪恩採|홍은채|EUNCHAE"] },
-        { en:"ILLIT", zh:"礼", ko:"아일릿", fandom:"GLLIT", members:["卢玧我|노윤아|YUNAH","堺萌花|사카이 모카|MOKA","朴玟柱|박민주|MINJU","李沅禧|이원희|WONHEE","外园彩羽|소노 이로하|IROHA"] },
-        { en:"BABYMONSTER", zh:"宝怪", ko:"베이비몬스터", fandom:"MONSTIEZ", members:["榎并杏纱|에나미 아사|ASA","郑雅譞|정아현|AHYEON","申厦蓝|신하람|RAMI","李茶仁|이다인|RORA","河井瑠花|카와이 루카|RUKA","Pharita|파리타|PHARITA","Chiquita|치키타|CHIQUITA"] },
-        { en:"i-dle", zh:"娃", ko:"아이들", fandom:"Neverland", members:["赵美延|조미연|MIYEON","Minnie|민니|MINNIE","田小娟|전소연|SOYEON","宋雨琦|송우기|YUQI","叶舒华|예슈화|SHUHUA"] },
-        { en:"ITZY", zh:"击", ko:"있지", fandom:"MIDZY", members:["黄礼志|황예지|YEJI","崔智秀|최지수|LIA","申留真|신류진|RYUJIN","李彩领|이채령|CHAERYEONG","申有娜|신유나|YUNA"] },
-        { en:"NMIXX", zh:"爻", ko:"엔믹스", fandom:"NSWER", members:["吴海嫄|오해원|HAEWON","朴莉莉|박릴리|LILY","薛仑娥|설윤아|SULLYOON","裴真率|배진솔|BAE","金智羽|김지우|JIWOO","张圭珍|장규진|KYUJIN"] },
-        { en:"KISS OF LIFE", zh:"吻", ko:"키스오브라이프", fandom:"KISSY", members:["Julie|줄리|JULIE","Natty|나띠|NATTY","Belle|벨|BELLE","元荷娜|원하늘|HANEUL"] },
-        { en:"MEOVV", zh:"喵", ko:"미야오", fandom:"PAWMPAWM", members:[] },
-        { en:"Hearts2Hearts", zh:"心", ko:"하츠투하츠", fandom:"S2U", members:[] },
-        { en:"RESCENE", zh:"", ko:"리센느", fandom:"REMINE", members:[] },
-        { en:"Red Velvet", zh:"毛", ko:"레드벨벳", fandom:"ReVeluv", members:["裴珠泫|배주현|IRENE","姜涩琪|강슬기|SEULGI","孙承完|손승완|WENDY","朴秀荣|박수영|JOY","金艺琳|김예림|YERI"] }
+        { en:"BTS", zh:"防弹少年团", ko:"방탄소년단", fandom:"ARMY 아미 阿米", members:["金南俊|김남준|RM","金硕珍|김석진|Jin","闵玧其|민윤기|SUGA","郑号锡|정호석|j-hope","朴智旻|박지민|Jimin","金泰亨|김태형|V","田柾国|전정국|Jung Kook"] },
+        { en:"SEVENTEEN", zh:"次人", ko:"세븐틴", fandom:"CARAT 캐럿 克拉", members:["崔胜澈|최승철|S.COUPS","尹净汉|윤정한|JEONGHAN","洪知秀|홍지수|JOSHUA","文俊辉|문준휘|JUN","权顺荣|권순영|HOSHI","全圆佑|전원우|WONWOO","李知勋|이지훈|WOOZI","徐明浩|서명호|THE 8","金珉奎|김민규|MINGYU","李硕珉|이석민|DK","夫胜宽|부승관|SEUNGKWAN","崔韩率|최한솔|VERNON","李灿|이찬|DINO"] },
+        { en:"Stray Kids", zh:"迷孩", ko:"스트레이 키즈", fandom:"STAY 스테이", members:["方灿|방찬|Bang Chan","李旻浩|이민호|Lee Know","徐彰彬|서창빈|Changbin","黄铉辰|황현진|Hyunjin","韩知城|한지성|HAN","李龙馥|이용복|Felix","金昇玟|김승민|Seungmin","梁精寅|양정인|I.N"] },
+        { en:"ENHYPEN", zh:"符", ko:"엔하이픈", fandom:"ENGENE 엔진 引擎", members:["梁祯元|양정원|JUNGWON","朴综星|박종성|JAY","沈载伦|심재윤|JAKE","朴成训|박성훈|SUNGHOON","金善禹|김선우|SUNOO","西村力|니시무라 리키|NI-KI"] },
+        { en:"TXT", zh:"档", ko:"투모로우바이투게더", fandom:"MOA 모아", members:["崔秀彬|최수빈|SOOBIN","崔然竣|최연준|YEONJUN","崔杋圭|최범규|BEOMGYU","姜太显|강태현|TAEHYUN","休宁凯|휴닝카이|HUENINGKAI"] },
+        { en:"NCT 127", zh:"数队", ko:"엔시티 127", fandom:"NCTzen 엔시티즌 西珍妮", members:["徐英浩|서영호|JOHNNY","中本悠太|나카모토 유타|YUTA","金道英|김동영|DOYOUNG","郑在玹|정재현|JAEHYUN","金廷祐|김정우|JUNGWOO","李马克|이마크|MARK","李东赫|이동혁|HAECHAN","李泰容|이태용|TAEYONG"] },
+        { en:"NCT DREAM", zh:"梦队", ko:"엔시티 드림", fandom:"NCTzen 엔시티즌 西珍妮", members:["黄仁俊|황인준|RENJUN","李帝努|이제노|JENO","李东赫|이동혁|HAECHAN","罗渽民|나재민|JAEMIN","钟辰乐|종천러|CHENLE","朴志晟|박지성|JISUNG"] },
+        { en:"NCT WISH", zh:"愿队", ko:"엔시티 위시", fandom:"NCTzen 엔시티즌 西珍妮", members:["吴是温|오시온|SION","前田陆|마에다 리쿠|RIKU","得能勇志|토쿠노 유우시|YUSHI","金栽禧|김재희|JAEHEE","广濑辽|히로세 료|RYO","藤永咲哉|후지나가 사쿠야|SAKUYA"] },
+        { en:"EXO", zh:"茶蛋", ko:"엑소", fandom:"EXO-L 엑소엘 爱丽", members:["金俊勉|김준면|SUHO","金珉锡|김민석|XIUMIN","张艺兴|장이씽|LAY","边伯贤|변백현|BAEKHYUN","金钟大|김종대|CHEN","朴灿烈|박찬열|CHANYEOL","都暻秀|도경수|D.O.","金钟仁|김종인|KAI","吴世勋|오세훈|SEHUN"] },
+        { en:"ATEEZ", zh:"梯子", ko:"에이티즈", fandom:"ATINY 에이티니", members:["金弘中|김홍중|HONGJOONG","朴星化|박성화|SEONGHWA","丁润浩|정윤호|YUNHO","姜吕尚|강여상|YEOSANG","崔伞|최산|SAN","宋旼琦|송민기|MINGI","郑友荣|정우영|WOOYOUNG","崔钟浩|최종호|JONGHO"] },
+        { en:"TREASURE", zh:"盒", ko:"트레저", fandom:"TREASURE MAKER 트레저메이커", members:["崔玹硕|최현석|CHOI HYUN SUK","朴志焄|박지훈|JIHOON","金本芳典|카네모토 요시노리|YOSHI","金俊奎|김준규|JUNKYU","尹材赫|윤재혁|YOON JAE HYUK","滨田朝光|하마다 아사히|ASAHI","金道荣|김도영|DOYOUNG","渡边温斗|와타나베 하루토|HARUTO","朴炡禹|박정우|PARK JEONG WOO","苏庭焕|소정환|SO JUNG HWAN"] },
+        { en:"THE BOYZ", zh:"得比", ko:"더보이즈", fandom:"THE B 더비 得比", members:["李上渊|이상연|SANGYEON","裴俊英|배준영|JACOB","金泳勋|김영훈|YOUNGHOON","李在贤|이재현|HYUNJAE","李柱延|이주연|JUYEON","文炯书|문형서|KEVIN","崔澯熙|최찬희|NEW","池昌民|지창민|Q","金善旴|김선우|SUNWOO","孙英宰|손영재|ERIC"] },
+        { en:"ZEROBASEONE", zh:"昼", ko:"제로베이스원", fandom:"ZEROSE 제로즈", members:["章昊|장하오|ZHANG HAO","成韩彬|성한빈|SUNG HAN BIN","石马修|석매튜|SEOK MATTHEW","沈泉锐|심천예|RICKY","朴乾旭|박건욱|PARK GUN WOOK","金泰来|김태래|KIM TAE RAE","金奎彬|김규빈|KIM GYU VIN","韩维辰|한유진|HAN YU JIN","金地雄|김지웅|KIM JI WOONG"] },
+        { en:"AND2BLE", zh:"", ko:"앤투블", fandom:"N:DCLO ANDCLO 앤클로", members:["章昊|장하오|ZHANG HAO","刘昇彦|유승언|YOO SEUNG EON","沈泉锐|심천예|RICKY","金奎彬|김규빈|KIM GYU VIN","韩维辰|한유진|HAN YU JIN"] },
+        { en:"ALPHA DRIVE ONE", zh:"", ko:"알파드라이브원", fandom:"ALLYZ 앨리즈", members:[] },
+        { en:"RIIZE", zh:"椅子", ko:"라이즈", fandom:"BRIIZE 브리즈", members:["大崎将太郎|오사키 쇼타로|SHOTARO","宋银硕|송은석|EUNSEOK","郑成灿|정성찬|SUNGCHAN","朴元彬|박원빈|WONBIN","李炤熙|이소희|SOHEE","李灿荣|이찬영|ANTON"] },
+        { en:"TWS", zh:"吐司", ko:"투어스", fandom:"42 사이", members:["申惟|신유|SHINYU","金道勋|김도훈|DOHOON","崔英宰|최영재|YOUNGJAE","韩振|한진|HANJIN","韩志薰|한지훈|JIHOON","李炅潣|이경민|KYUNGMIN"] },
+        { en:"BOYNEXTDOOR", zh:"门童", ko:"보이넥스트도어", fandom:"ONEDOOR 원도어", members:["朴成淏|박성호|SUNGHO","李常赫|이상혁|RIWOO","明宰铉|명재현|JAEHYUN","汉东旼|한동민|TAESAN","金桐儇|김동현|LEEHAN","金云鹤|김운학|WOONHAK"] },
+        { en:"CORTIS", zh:"", ko:"코르티스", fandom:"COER 코어", members:[] },
+        { en:"P1Harmony", zh:"皮万", ko:"피원하모니", fandom:"P1ece 피스", members:["崔太洋|최태양|KEEHO","尹起昊|윤기호|THEO","崔智雄|최지웅|JIUNG","黄寅拓|황인탁|INTAK","白翔太|하쿠 쇼타|SOUL","金钟燮|김종섭|JONGSEOB"] },
+        { en:"BLACKPINK", zh:"墨", ko:"블랙핑크", fandom:"BLINK 블링크", members:["金智秀|김지수|JISOO","金珍妮|김제니|JENNIE","朴彩英|박채영|ROSÉ","Lisa|리사|LISA"] },
+        { en:"TWICE", zh:"兔", ko:"트와이스", fandom:"ONCE 원스 万斯", members:["林娜琏|임나연|NAYEON","俞定延|유정연|JEONGYEON","平井桃|히라이 모모|MOMO","凑崎纱夏|미나토자키 사나|SANA","朴志效|박지효|JIHYO","名井南|묘이 미나|MINA","金多贤|김다현|DAHYUN","孙彩瑛|손채영|CHAEYOUNG","周子瑜|저우쯔위|TZUYU"] },
+        { en:"aespa", zh:"吒", ko:"에스파", fandom:"MY 마이", members:["柳智敏|유지민|KARINA","内永枝利|우치나가 에리|GISELLE","金玟庭|김민정|WINTER","宁艺卓|닝이줘|NINGNING"] },
+        { en:"IVE", zh:"芙", ko:"아이브", fandom:"DIVE 다이브", members:["安兪真|안유진|YUJIN","金秋天|김가을|GAEUL","直井怜|나오이 레이|REI","张元英|장원영|WONYOUNG","金志垣|김지원|LIZ","李贤瑞|이현서|LEESEO"] },
+        { en:"NewJeans", zh:"鲸", ko:"뉴진스", fandom:"Bunnies 버니즈", members:["金玟池|김민지|MINJI","范玉欣|팜 하니|HANNI","牟智慧|모지혜|DANIELLE","姜谐潾|강해린|HAERIN","李惠仁|이혜인|HYEIN"] },
+        { en:"LE SSERAFIM", zh:"炽", ko:"르세라핌", fandom:"FEARNOT 피어나", members:["宫脇咲良|미야와키 사쿠라|SAKURA","金采源|김채원|CHAEWON","许允真|허윤진|YUNJIN","中村一叶|나카무라 카즈하|KAZUHA","洪恩採|홍은채|EUNCHAE"] },
+        { en:"ILLIT", zh:"礼", ko:"아일릿", fandom:"GLLIT 글릿", members:["卢玧我|노윤아|YUNAH","堺萌花|사카이 모카|MOKA","朴玟柱|박민주|MINJU","李沅禧|이원희|WONHEE","外园彩羽|소노 이로하|IROHA"] },
+        { en:"BABYMONSTER", zh:"宝怪", ko:"베이비몬스터", fandom:"MONSTIEZ 몬스티즈", members:["榎并杏纱|에나미 아사|ASA","郑雅譞|정아현|AHYEON","申厦蓝|신하람|RAMI","李茶仁|이다인|RORA","河井瑠花|카와이 루카|RUKA","Pharita|파리타|PHARITA","Chiquita|치키타|CHIQUITA"] },
+        { en:"i-dle", zh:"娃", ko:"아이들", fandom:"Neverland 네버랜드", members:["赵美延|조미연|MIYEON","Minnie|민니|MINNIE","田小娟|전소연|SOYEON","宋雨琦|송우기|YUQI","叶舒华|예슈화|SHUHUA"] },
+        { en:"ITZY", zh:"击", ko:"있지", fandom:"MIDZY 믿지", members:["黄礼志|황예지|YEJI","崔智秀|최지수|LIA","申留真|신류진|RYUJIN","李彩领|이채령|CHAERYEONG","申有娜|신유나|YUNA"] },
+        { en:"NMIXX", zh:"爻", ko:"엔믹스", fandom:"NSWER 엔써", members:["吴海嫄|오해원|HAEWON","朴莉莉|박릴리|LILY","薛仑娥|설윤아|SULLYOON","裴真率|배진솔|BAE","金智羽|김지우|JIWOO","张圭珍|장규진|KYUJIN"] },
+        { en:"KISS OF LIFE", zh:"吻", ko:"키스오브라이프", fandom:"KISSY 키씨", members:["Julie|줄리|JULIE","Natty|나띠|NATTY","Belle|벨|BELLE","元荷娜|원하늘|HANEUL"] },
+        { en:"MEOVV", zh:"喵", ko:"미야오", fandom:"PAWMPAWM 폼폼", members:[] },
+        { en:"Hearts2Hearts", zh:"心", ko:"하츠투하츠", fandom:"S2U 하츄", members:[] },
+        { en:"RESCENE", zh:"", ko:"리센느", fandom:"REMINE 리마인", members:[] },
+        { en:"Red Velvet", zh:"毛", ko:"레드벨벳", fandom:"ReVeluv 레베럽", members:["裴珠泫|배주현|IRENE","姜涩琪|강슬기|SEULGI","孙承完|손승완|WENDY","朴秀荣|박수영|JOY","金艺琳|김예림|YERI"] }
       ];
       const selectedGroupNames = new Set();
       window.__mmGroups = selectedGroupNames;
@@ -4324,24 +4325,29 @@
         sub.style.background = customState.box === "box"
           ? hexToRgba(customState.box_color, customState.box_opacity)
           : "transparent";
-        sub.style.borderRadius = customState.box_radius + "px";
+        sub.style.borderRadius = "0"; // ASS box is square
         sub.style.color = customState.font_color;
         const shadows = [];
-        if (customState.outline === "on" && customState.outline_width > 0) {
-          const w = Math.max(1, customState.outline_width * 0.8);
-          const c = customState.outline_color;
-          [[w,0],[-w,0],[0,w],[0,-w],[w,w],[-w,-w],[w,-w],[-w,w]]
-            .forEach(([x, y]) => shadows.push(`${x}px ${y}px 0 ${c}`));
+        // Drawer preview font 17px at 100% stands for zh_px at H=720
+        // (37.4px), scale 0.454; ASS outline ow*1.5 -> ow*0.68 preview px.
+        if (customState.box !== "box" && customState.outline === "on" && customState.outline_width > 0) {
+          const r = Math.max(1, customState.outline_width * 1.5) * 0.454;
+          for (let i = 0; i < 16; i++) {
+            const a = i * Math.PI / 8;
+            shadows.push(`${(Math.cos(a)*r).toFixed(2)}px ${(Math.sin(a)*r).toFixed(2)}px 0 ${customState.outline_color}`);
+          }
         }
-        if (customState.shadow === "on")
-          shadows.push(`0 ${(0.02*(customState.shadow_strength ?? 3)).toFixed(3)}em ${(0.04*(customState.shadow_strength ?? 3)).toFixed(3)}em rgba(0,0,0,.6)`);
+        if (customState.shadow === "on" && (customState.shadow_strength ?? 3) > 0) {
+          const sp = Math.max(1, 17 * exportOpts.font_size / 100 * 0.02 * (customState.shadow_strength ?? 3));
+          shadows.push(`${sp.toFixed(1)}px ${sp.toFixed(1)}px 0 rgba(0,0,0,.61)`);
+        }
         sub.style.textShadow = shadows.join(",") || "none";
         sub.style.fontFamily = exportOpts.font === "serif"
           ? "'Noto Serif CJK SC','Songti SC',serif"
           : "'Noto Sans CJK SC','PingFang SC',sans-serif";
         sub.style.fontWeight = { normal:400, bold:700, extrabold:900 }[exportOpts.weight] || 700;
         sub.style.fontSize = Math.round(17 * exportOpts.font_size / 100) + "px";
-        sub.style.lineHeight = String(customState.line_spacing ?? 1.3);
+        sub.style.lineHeight = "1";
         pv.classList.toggle("is-top", exportOpts.position === "top");
         // 双语/仅中文只烧中文，韩语是原画面自带的（pv-orig 模拟）；
         // 仅韩文才烧我们生成的韩语。
@@ -4890,12 +4896,12 @@
 
   /* ---------- 导出参数状态与新预设 ---------- */
   const PRESETS = {
-    thin_outline: { font_color:"#ffffff", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
-    soft_shadow:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"on", shadow_strength:5, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
-    black_bar:    { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"box", box_color:"#000000", box_opacity:55, weight:"bold" },
-    pink_white:   { font_color:"#ff9ec4", outline:"on", outline_color:"#ffffff", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
-    yellow_black: { font_color:"#ffe45e", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
-    plain_white:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"none", box_color:"#000000", box_opacity:55, weight:"normal" }
+    thin_outline: { font_color:"#ffffff", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
+    soft_shadow:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"on", shadow_strength:5, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
+    black_bar:    { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"box", box_color:"#000000", box_opacity:55, font_weight:700 },
+    pink_white:   { font_color:"#ff9ec4", outline:"on", outline_color:"#ffffff", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
+    yellow_black: { font_color:"#ffe45e", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, font_weight:700 },
+    plain_white:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"none", box_color:"#000000", box_opacity:55, font_weight:400 }
   };
   const ep = {
     lang: "bilingual", style: "thin_outline", font_size: 100,
@@ -4906,28 +4912,93 @@
     const n = parseInt(hex.slice(1), 16);
     return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${pct / 100})`;
   };
+  // ASS outline is an outer ring; CSS text-stroke is centred and eats
+  // the glyph, so simulate the ring with text-shadows at radius r
+  // (16 directions, two rings when thick so diagonals have no gaps).
+  function outlineShadows(r, color) {
+    if (!(r > 0)) return [];
+    const out = [], rings = r > 2.2 ? [r, r * 0.55] : [r];
+    rings.forEach((rad) => {
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8;
+        out.push(`${(Math.cos(a) * rad).toFixed(2)}px ${(Math.sin(a) * rad).toFixed(2)}px 0 ${color}`);
+      }
+    });
+    return out;
+  }
   function applyPreview() {
     const h = frame.clientHeight || 360;
     const fontPx = Math.max(8, h * BASE_FONT_RATIO * ep.font_size / 100);
     caption.style.left = ep.pos_x + "%";
     caption.style.top = ep.pos_y + "%";
     caption.style.fontSize = fontPx + "px";
-    caption.style.lineHeight = String(ep.line_spacing);
-    caption.style.fontWeight = { normal:400, bold:700, extrabold:900 }[ep.weight] || 700;
+    caption.style.lineHeight = "1";
+    const serif = (window.__mmExportOpts || {}).font === "serif";
+    caption.style.fontFamily = serif
+      ? "'Noto Serif CJK SC','Noto Serif CJK KR',serif"
+      : "'Noto Sans CJK SC','Noto Sans CJK KR','PingFang SC',sans-serif";
+    // Server Noto CJK ships Regular/Bold only: glyph steps at 550,
+    // weight above 700 thickens the outline ring instead
+    // (fw-700)/200*0.02em. <400 stays Regular. Same mapping in ASS.
+    const fw = ep.font_weight || 700;
+    caption.style.fontWeight = fw >= 550 ? 700 : 400;
+    caption.style.transform = "translate(-50%,-50%)";
+    const fauxR = Math.max(0, fw - 700) / 200 * 0.02 * fontPx;
     caption.style.color = ep.font_color;
-    caption.style.background = ep.box === "box"
-      ? hexRgba(ep.box_color, ep.box_opacity) : "transparent";
-    const stroke = ep.outline === "on" && ep.outline_width > 0
-      ? ep.outline_width * h / 720 : 0;
-    caption.style.webkitTextStroke = stroke ? `${stroke}px ${ep.outline_color}` : "";
-    caption.style.paintOrder = "stroke fill";
-    caption.style.textShadow = ep.shadow === "on" && ep.shadow_strength > 0
-      ? `0 ${(0.02 * ep.shadow_strength).toFixed(3)}em ${(0.04 * ep.shadow_strength).toFixed(3)}em rgba(0,0,0,.6)`
-      : "none";
-    caption.querySelector(".mm-zh").style.display = ep.lang === "ko" ? "none" : "";
-    caption.querySelector(".mm-ko").style.display = ep.lang === "zh" ? "none" : "";
+    caption.style.webkitTextStroke = "";
+    const zhEl = caption.querySelector(".mm-zh"), koEl = caption.querySelector(".mm-ko");
+    // Bilingual centre distance in ASS = (line_spacing-0.125)*zh_px;
+    // CSS glyph centres sit ~0.15em closer than the line boxes,
+    // so ko margin-top=(ls-0.85)em matches the ASS centre distance.
+    koEl.style.marginTop = ep.lang === "bilingual"
+      ? Math.max(0, (ep.line_spacing - 0.85)) + "em" : "0";
+    const shadowPx = ep.shadow === "on" && ep.shadow_strength > 0
+      ? Math.max(1, fontPx * 0.02 * ep.shadow_strength) : 0;
+    if (ep.box === "box") {
+      // ASS BorderStyle=3: square box per line, padding =
+      // max(4, zh_px*0.18 + box_radius*0.6) video px on every side,
+      // no text outline; shadow offsets the box diagonally.
+      caption.classList.add("mm-box");
+      // One merged box for both lines (backend single Dialogue in box
+      // mode); line_spacing does not apply inside the box.
+      const pad = Math.max(4 * h / 720, fontPx * 0.18 + ep.box_radius * 0.6 * h / 720);
+      caption.style.background = hexRgba(ep.box_color, ep.box_opacity);
+      caption.style.padding = pad.toFixed(1) + "px";
+      caption.style.borderRadius = "0";
+      caption.style.boxShadow = shadowPx
+        ? `${shadowPx.toFixed(1)}px ${shadowPx.toFixed(1)}px 0 rgba(0,0,0,.61)` : "none";
+      koEl.style.marginTop = "0.32em"; // ASS box line height 1.448em
+      [zhEl, koEl].forEach((el) => {
+        el.style.background = "transparent"; el.style.padding = "0";
+        el.style.boxShadow = "none";
+      });
+      caption.style.textShadow = "none";
+    } else {
+      caption.classList.remove("mm-box");
+      caption.style.background = "transparent";
+      caption.style.padding = "0"; caption.style.boxShadow = "none";
+      [zhEl, koEl].forEach((el) => {
+        el.style.background = "transparent"; el.style.padding = "0";
+        el.style.boxShadow = "none";
+      });
+      // ASS Outline = round(outline_width * H/720 * 1.5) video px;
+      // scaled to preview px that is outline_width * 1.5 * h/720.
+      let r = ep.outline === "on" && ep.outline_width > 0
+        ? Math.max(1, ep.outline_width * 1.5) * h / 720 : 0;
+      const shadows = r > 0
+        ? outlineShadows(r + fauxR, ep.outline_color)
+        : outlineShadows(fauxR, ep.font_color);
+      // ASS Shadow = round(zh_px*0.02*strength), hard diagonal offset,
+      // BackColour alpha 0x64 = 61% opaque black, no blur.
+      if (shadowPx) shadows.push(
+        `${shadowPx.toFixed(1)}px ${shadowPx.toFixed(1)}px 0 rgba(0,0,0,.61)`);
+      caption.style.textShadow = shadows.join(",") || "none";
+    }
+    zhEl.style.display = ep.lang === "ko" ? "none" : "";
+    koEl.style.display = ep.lang === "zh" ? "none" : "";
     $("mmPosLabel").textContent =
       `字幕位置：横 ${Math.round(ep.pos_x)}% · 纵 ${Math.round(ep.pos_y)}%`;
+    if (!drag) scheduleBurnPreview();
   }
   function syncToExportOpts() {
     const opts = window.__mmExportOpts, cust = window.__mmCustomState;
@@ -4939,15 +5010,66 @@
       outline_width: ep.outline_width, shadow: ep.shadow,
       shadow_strength: ep.shadow_strength, line_spacing: ep.line_spacing
     });
-    opts.lang = ep.lang; opts.style = ep.style; opts.weight = ep.weight;
+    opts.lang = ep.lang; opts.style = ep.style;
+    opts.font_weight = ep.font_weight;
+    opts.weight = ep.font_weight < 550 ? "normal" : ep.font_weight < 800 ? "bold" : "extrabold";
     opts.font_size = ep.font_size; opts.aspect = "original";
     opts.position = ep.pos_y < 50 ? "top" : "bottom";
     opts.pos_x = Math.round(ep.pos_x * 10) / 10;
     opts.pos_y = Math.round(ep.pos_y * 10) / 10;
     opts.font_ratio = BASE_FONT_RATIO * ep.font_size / 100;
-    opts.custom = { ...cust, font: opts.font, weight: ep.weight,
+    opts.custom = { ...cust, font: opts.font, font_weight: ep.font_weight,
                     font_size: ep.font_size };
     if (window.__mmSyncExportUI) window.__mmSyncExportUI();
+  }
+
+
+  /* ---------- 真烧帧预览：服务器抽帧+ASS烧录，所见即所得 ----------
+     参数变化/拖动松手后防抖400ms请求烧帧图覆盖视频；拖动中用CSS
+     预览跟手；播放时隐藏烧帧回视频。失败保留CSS预览。 */
+  const burnImg = $("mmBurnFrame");
+  let burnTimer = 0, burnSeq = 0, burnAbort = null;
+  function hideBurn() {
+    if (burnImg) burnImg.style.display = "none";
+    caption.style.opacity = "";
+  }
+  function scheduleBurnPreview() {
+    clearTimeout(burnTimer);
+    burnTimer = setTimeout(requestBurnPreview, 400);
+  }
+  async function requestBurnPreview() {
+    const st = state();
+    if (openName !== "export" || drag || !burnImg) return;
+    if (!st.jobId || st.usingMock || !st.backendHealthy) return;
+    if (hasVideo() && !video.paused) return;
+    syncToExportOpts();
+    const seq = ++burnSeq;
+    if (burnAbort) burnAbort.abort();
+    burnAbort = new AbortController();
+    const headers = { "Content-Type": "application/json" };
+    try {
+      const code = localStorage.getItem("inviteCode") || "";
+      if (code) headers["X-Invite-Code"] = code;
+    } catch (_) {}
+    try {
+      const res = await fetch(
+        "https://miaomiao-subtitle-api.miaomiao-media.workers.dev" +
+        `/api/jobs/${encodeURIComponent(st.jobId)}/preview-frame`, {
+          method: "POST", headers, signal: burnAbort.signal,
+          body: JSON.stringify({ ...window.__mmExportOpts,
+            time_sec: curTime(),
+            segments: (st.segments || []).map(s =>
+              ({ start: s.start, end: s.end, ko: s.ko, zh: s.zh })) })
+        });
+      if (!res.ok || seq !== burnSeq) return;
+      const url = URL.createObjectURL(await res.blob());
+      if (seq !== burnSeq) { URL.revokeObjectURL(url); return; }
+      const old = burnImg.dataset.url;
+      burnImg.src = url; burnImg.dataset.url = url;
+      burnImg.style.display = "block";
+      caption.style.opacity = "0"; // 透明但仍可拖动
+      if (old) URL.revokeObjectURL(old);
+    } catch (_) { /* 保留CSS预览 */ }
   }
 
   /* ---------- 界面进出：独立全屏，body 锁滚，视频搬家保进度 ---------- */
@@ -4966,7 +5088,7 @@
     document.body.classList.add("mm-lock");
     moveVideo(name === "export");
     if (name === "export") {
-      requestAnimationFrame(() => { fitFrame(); applyPreview(); refreshCaption(); });
+      requestAnimationFrame(() => { fitFrame(); applyPreview(); refreshCaption(); scheduleBurnPreview(); });
       const hint = $("mmHint");
       hint.classList.add("is-show");
       clearTimeout(hintTimer);
@@ -4974,6 +5096,7 @@
     }
   }
   function closeView() {
+    hideBurn();
     openName = null;
     exportView.classList.remove("is-open");
     watchView.classList.remove("is-open");
@@ -4993,15 +5116,29 @@
 
   /* ---------- 舞台贴合视频宽高比，尺寸只随窗口/视频变，不随面板滚 ---------- */
   function fitFrame() {
-    const availW = Math.max(80, stageArea.clientWidth - 20);
-    const availH = Math.max(80, stageArea.clientHeight - 20);
+    // Stage height/width follows the video aspect; the parameter panel
+    // takes all leftover space (no fixed 7:3). Caps keep a tall video
+    // from starving the panel: portrait stage <=70% height, landscape
+    // stage <=70% width.
+    const vw = exportView.clientWidth || window.innerWidth;
+    const vh = exportView.clientHeight || window.innerHeight;
+    const landscape = vw > vh;
+    const availW = Math.max(80, (landscape ? vw * 0.70 : vw) - 20);
+    const availH = Math.max(80, (landscape ? vh : vh * 0.70) - 20);
     const ratio = (video.videoWidth && video.videoHeight)
       ? video.videoWidth / video.videoHeight
-      : (window.innerWidth > window.innerHeight ? 16 / 9 : 9 / 16);
+      : (landscape ? 16 / 9 : 9 / 16);
     let w = availW, h = w / ratio;
     if (h > availH) { h = availH; w = h * ratio; }
     frame.style.width = Math.round(w) + "px";
     frame.style.height = Math.round(h) + "px";
+    if (landscape) {
+      stageArea.style.width = Math.round(w + 20) + "px";
+      stageArea.style.height = "";
+    } else {
+      stageArea.style.height = Math.round(h + 20) + "px";
+      stageArea.style.width = "";
+    }
     applyPreview();
   }
   video.addEventListener("loadedmetadata", fitFrame);
@@ -5013,6 +5150,7 @@
   /* ---------- 字幕拖动：pointer events 跟手，不触发页面滚动 ---------- */
   let drag = null, dragRaf = 0;
   caption.addEventListener("pointerdown", (e) => {
+    hideBurn();
     const r = frame.getBoundingClientRect();
     drag = { dx: e.clientX - r.left - ep.pos_x / 100 * r.width,
              dy: e.clientY - r.top - ep.pos_y / 100 * r.height, r };
@@ -5027,7 +5165,7 @@
     if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; applyPreview(); });
     e.preventDefault();
   });
-  const endDrag = () => { if (drag) { drag = null; syncToExportOpts(); } };
+  const endDrag = () => { if (drag) { drag = null; syncToExportOpts(); scheduleBurnPreview(); } };
   caption.addEventListener("pointerup", endDrag);
   caption.addEventListener("pointercancel", endDrag);
   $("mmPosResetBtn").addEventListener("click", () => {
@@ -5055,8 +5193,8 @@
     $("mmBoxOpacityVal").textContent = ep.box_opacity + "%";
     $("mmLineSpacing").value = Math.round(ep.line_spacing * 100);
     $("mmLineSpacingVal").textContent = ep.line_spacing.toFixed(2);
-    $("mmWeightOpts").querySelectorAll(".mm-opt")
-      .forEach((b) => b.classList.toggle("is-active", b.dataset.weight === ep.weight));
+    $("mmFontWeight").value = ep.font_weight;
+    $("mmFontWeightVal").textContent = ep.font_weight;
     $("mmLangOpts").querySelectorAll(".mm-opt")
       .forEach((b) => b.classList.toggle("is-active", b.dataset.lang === ep.lang));
   }
@@ -5069,7 +5207,6 @@
     });
   };
   bindOpts("mmLangOpts", "mm-opt", "lang", (v) => { ep.lang = v; });
-  bindOpts("mmWeightOpts", "mm-opt", "weight", (v) => { ep.weight = v; clearPresetActive(); });
   bindOpts("mmPresetOpts", "mm-preset", "preset", (name) => {
     if (PRESETS[name]) Object.assign(ep, PRESETS[name]);
     ep.style = name;
@@ -5083,6 +5220,7 @@
     });
   };
   bindRange("mmFontSize", "mmFontSizeVal", (v) => v + "%", (v) => { ep.font_size = v; });
+  bindRange("mmFontWeight", "mmFontWeightVal", String, (v) => { ep.font_weight = v; });
   bindRange("mmOutlineWidth", "mmOutlineWidthVal", (v) => v > 0 ? String(v) : "关", (v) => {
     ep.outline_width = v; ep.outline = v > 0 ? "on" : "off";
   });
@@ -5145,6 +5283,9 @@
     else if (state().mockPlayer) state().mockPlayer.currentTime = target;
   });
   $("mmScrubber").addEventListener("change", () => { scrubbing = false; });
+  video.addEventListener("play", hideBurn);
+  video.addEventListener("pause", () => { if (openName === "export") scheduleBurnPreview(); });
+  $("mmScrubber").addEventListener("change", () => { if (openName === "export") scheduleBurnPreview(); });
 
   let lastSegKey = "";
   function refreshCaption() {

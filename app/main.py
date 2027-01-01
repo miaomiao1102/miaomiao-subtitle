@@ -4,6 +4,7 @@ Flow: upload video -> ffmpeg extract audio -> transcribe (ko) ->
 translate (zh) -> bilingual SRT/VTT. UI is a bare placeholder;
 the real UI will be built separately against API.md.
 """
+import hashlib
 import hmac
 import json
 import shutil
@@ -306,7 +307,8 @@ class ExportRequest(BaseModel):
     aspect: str = "original"         # original | vertical | horizontal
     style: str = "thin_outline"    # thin_outline|soft_shadow|black_bar|pink_white|yellow_black|plain_white (+legacy)
     font: str = "sans"               # sans (Noto Sans CJK) | serif (Noto Serif CJK)
-    weight: str = "bold"             # normal | bold | extrabold
+    weight: str = "bold"             # normal | bold | extrabold (legacy)
+    font_weight: float | None = None  # 100-900 continuous
     segments: list | None = None     # optional hand-edited segments from UI
     include_onscreen: bool = False   # burn zh labels under on-screen captions
     onscreen: list | None = None     # optional hand-edited onscreen items
@@ -378,12 +380,12 @@ def _run_export(job_id: str, req: ExportRequest):
         ass_path.write_text(to_ass(segs, req.lang, req.font_size,
                                    req.position, out_w, out_h, req.style,
                                    req.font, req.weight,
-                                   (req.onscreen if req.onscreen is not None
+                                   onscreen=(req.onscreen if req.onscreen is not None
                                     else job.get("onscreen"))
                                    if req.include_onscreen else None,
                                    custom=req.custom,
                                    pos_x=req.pos_x, pos_y=req.pos_y,
-                                   font_ratio=req.font_ratio),
+                                   font_ratio=req.font_ratio, font_weight=req.font_weight),
                             encoding="utf-8")
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
         vf += f",ass='{ass_esc}'"
@@ -418,15 +420,7 @@ def _run_export(job_id: str, req: ExportRequest):
                     finished_at=time.time())
 
 
-@app.post("/api/jobs/{job_id}/export-video", status_code=202)
-def export_video(job_id: str, req: ExportRequest,
-                 x_invite_code: str | None = Header(None)):
-    _check_invite(x_invite_code)
-    job = _jobs.get(job_id)
-    if not job:
-        raise HTTPException(404, "job not found")
-    if job["status"] != "done":
-        raise HTTPException(409, f"job not done: {job['status']}")
+def _validate_export(req: ExportRequest):
     for field, allowed in (("lang", {"bilingual", "zh", "ko"}),
                            ("position", {"bottom", "top"}),
                            ("aspect", {"original", "vertical", "horizontal"}),
@@ -444,6 +438,8 @@ def export_video(job_id: str, req: ExportRequest,
         v = getattr(req, field)
         if v is not None and not lo <= v <= hi:
             raise HTTPException(400, f"invalid {field}: {v} ({lo}-{hi})")
+    if req.font_weight is not None and not 100 <= req.font_weight <= 900:
+        raise HTTPException(400, f"invalid font_weight: {req.font_weight} (100-900)")
     fs = req.font_size
     if isinstance(fs, (int, float)):
         if not 30 <= fs <= 200:
@@ -453,13 +449,25 @@ def export_video(job_id: str, req: ExportRequest,
     flat = {k: getattr(req, k) for k in
             ("box", "box_color", "box_opacity", "box_radius", "font_color",
              "outline", "outline_color", "outline_width", "shadow",
-             "shadow_strength", "line_spacing")
+             "shadow_strength", "line_spacing", "font_weight")
             if getattr(req, k) is not None}
     if flat or req.custom:
         try:
             req.custom = validate_custom({**flat, **(req.custom or {})})
         except ValueError as e:
             raise HTTPException(400, str(e))
+
+
+@app.post("/api/jobs/{job_id}/export-video", status_code=202)
+def export_video(job_id: str, req: ExportRequest,
+                 x_invite_code: str | None = Header(None)):
+    _check_invite(x_invite_code)
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    if job["status"] != "done":
+        raise HTTPException(409, f"job not done: {job['status']}")
+    _validate_export(req)
     if (job.get("export") or {}).get("status") == "processing":
         raise HTTPException(409, "export already in progress")
     _set_export(job_id, status="queued", progress=0, error=None,
@@ -472,6 +480,109 @@ def export_video(job_id: str, req: ExportRequest,
     threading.Thread(target=_run_export, args=(job_id, req),
                      daemon=True).start()
     return {"id": job_id, "export_status": "queued"}
+
+
+class PreviewFrameRequest(ExportRequest):
+    time_sec: float = 0.0
+
+
+_preview_sem = threading.Semaphore(2)
+
+
+@app.post("/api/jobs/{job_id}/preview-frame")
+def preview_frame(job_id: str, req: PreviewFrameRequest,
+                  x_invite_code: str | None = Header(None)):
+    """True WYSIWYG preview: burn one frame with the exact export ASS
+    pipeline and return it as PNG. Invite-gated like export."""
+    _check_invite(x_invite_code)
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    if job["status"] != "done":
+        raise HTTPException(409, f"job not done: {job['status']}")
+    _validate_export(req)
+    src = Path(job.get("src_path") or "")
+    if not src.exists():
+        hits = sorted(config.UPLOAD_DIR.glob(f"{job_id}.*"))
+        if not hits:
+            raise HTTPException(410, "original video file no longer available")
+        src = hits[0]
+    seg_src = req.segments or job.get("segments") or []
+    if not seg_src:
+        raise HTTPException(409, "no subtitle segments to burn")
+    duration = job.get("duration_sec") or _probe_duration(src)
+    t = min(max(0.0, float(req.time_sec)), max(0.0, duration - 0.05))
+    # Segment at t, else nearest, so the preview always shows a caption.
+    def _dist(sg):
+        return 0.0 if sg["start"] <= t < sg["end"] else min(
+            abs(t - sg["start"]), abs(t - sg["end"]))
+    chosen = min(seg_src, key=_dist)
+    cache_key = hashlib.sha256(json.dumps(
+        {"job": job_id, "t": round(t, 2), "seg": chosen,
+         "req": req.model_dump(exclude={"segments", "onscreen"})},
+        sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
+    config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = config.OUTPUT_DIR / f"preview-{cache_key}.png"
+    if out_path.exists():
+        return FileResponse(out_path, media_type="image/png",
+                            headers={"X-Preview-Cache": "hit"})
+    if not _preview_sem.acquire(timeout=10):
+        raise HTTPException(429, "preview busy, retry")
+    try:
+        if out_path.exists():
+            return FileResponse(out_path, media_type="image/png",
+                                headers={"X-Preview-Cache": "hit"})
+        src_w, src_h = _probe_video(src)
+        if req.aspect == "vertical":
+            out_w, out_h = 720, 1280
+            vf = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280"
+        elif req.aspect == "horizontal":
+            out_w, out_h = 1280, 720
+            vf = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
+        else:
+            out_w, out_h = src_w - src_w % 2, src_h - src_h % 2
+            # Cap preview at 1280 wide (same proportions/ASS ratios).
+            if out_w > 1280:
+                out_h = round(out_h * 1280 / out_w / 2) * 2
+                out_w = 1280
+            vf = f"scale={out_w}:{out_h}"
+        # Input-seek resets timestamps: shift the chosen segment (and any
+        # onscreen labels overlapping t) so they are visible at 0.
+        seg = adapters.Segment(start=-1.0, end=2.0,
+                               ko=chosen.get("ko", ""), zh=chosen.get("zh", ""))
+        onscreen = None
+        if req.include_onscreen:
+            items = req.onscreen if req.onscreen is not None else job.get("onscreen")
+            if items:
+                onscreen = [dict(it, start=float(it.get("start", 0)) - t,
+                                 end=float(it.get("end", 0)) - t)
+                            for it in items
+                            if float(it.get("start", 0)) - 0.5 <= t
+                            <= float(it.get("end", 0)) + 0.5] or None
+        ass_path = config.OUTPUT_DIR / f"preview-{cache_key}.ass"
+        ass_path.write_text(to_ass([seg], req.lang, req.font_size,
+                                   req.position, out_w, out_h, req.style,
+                                   req.font, req.weight, onscreen=onscreen,
+                                   custom=req.custom,
+                                   pos_x=req.pos_x, pos_y=req.pos_y,
+                                   font_ratio=req.font_ratio,
+                                   font_weight=req.font_weight),
+                            encoding="utf-8")
+        ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
+        vf += f",ass='{ass_esc}'"
+        tmp_path = config.OUTPUT_DIR / f"preview-{cache_key}.tmp.png"
+        proc = subprocess.run(
+            ["ffmpeg", "-y", "-ss", f"{t:.3f}", "-i", str(src),
+             "-vf", vf, "-frames:v", "1", str(tmp_path)],
+            capture_output=True, text=True, timeout=60)
+        ass_path.unlink(missing_ok=True)
+        if proc.returncode != 0 or not tmp_path.exists():
+            raise HTTPException(500, f"preview burn failed: {proc.stderr[-300:]}")
+        tmp_path.replace(out_path)
+        return FileResponse(out_path, media_type="image/png",
+                            headers={"X-Preview-Cache": "miss"})
+    finally:
+        _preview_sem.release()
 
 
 @app.get("/api/jobs/{job_id}/export-video/status")
