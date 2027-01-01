@@ -2500,10 +2500,34 @@
     .mm-hint.is-show{opacity:1}
     .mm-play-fab{position:absolute;right:10px;bottom:10px;z-index:4;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.88);color:#c05a84;font-size:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;padding:0}
 
-    .mm-history{margin-top:12px;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 4px 16px rgba(239,127,168,.14)}
-    .mm-history h3{margin:0 0 8px;font-size:14px;color:#c05a84}
-    .mm-history-item{display:flex;justify-content:space-between;gap:10px;width:100%;border:none;background:#fdf0f5;border-radius:12px;padding:10px 12px;margin-top:7px;cursor:pointer;text-align:left;font-size:13px;color:#5b4350}
-    .mm-history-item small{color:#a07c8d;flex:none}
+    /* 历史记录独立页 + 底部导航（参考下载工具，粉色字幕站风格） */
+    .mm-history-view{position:fixed;inset:0;height:100dvh;z-index:85;background:linear-gradient(180deg,#fff5f9,#fff);display:none;flex-direction:column}
+    .mm-history-view.is-open{display:flex}
+    .mm-history-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(16px + var(--safe-top,0px)) 18px 10px}
+    .mm-history-head h2{margin:0;font-size:20px;color:#8a4a66}
+    .mm-history-clear{border:none;background:#fff;color:#c2547e;font-weight:600;font-size:13px;padding:9px 18px;border-radius:999px;box-shadow:0 3px 12px rgba(239,127,168,.25);cursor:pointer}
+    .mm-history-list{flex:1 1 auto;overflow-y:auto;padding:6px 16px calc(96px + var(--safe-bottom,0px));display:flex;flex-direction:column;gap:12px}
+    .mm-history-card{display:flex;align-items:center;gap:12px;width:100%;border:none;text-align:left;cursor:pointer;background:linear-gradient(120deg,#fff,#fdf0f5);border-radius:22px;padding:12px 14px;box-shadow:0 6px 20px rgba(239,127,168,.16);color:#5b4350}
+    .mm-history-thumb{flex:none;width:62px;height:62px;border-radius:16px;object-fit:cover;background:#fbd9e7;display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden}
+    .mm-history-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .mm-history-meta{flex:1 1 auto;min-width:0}
+    .mm-history-name{font-weight:700;font-size:15px;color:#6b3a50;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mm-history-sub{font-size:13px;color:#a07c8d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+    .mm-history-time{font-size:12px;color:#c9a3b4;margin-top:3px}
+    .mm-history-del{flex:none;width:42px;height:42px;border-radius:50%;border:none;background:#fff;color:#c9a3b4;font-size:17px;box-shadow:0 3px 10px rgba(239,127,168,.22);cursor:pointer}
+    .mm-history-empty{text-align:center;color:#c9a3b4;font-size:14px;padding:60px 20px;line-height:1.8}
+    .mm-history-warn{margin:0 16px 10px;background:#fff3f7;border:1.5px solid #f6c9da;border-radius:18px;padding:14px 16px;color:#8a4a66;font-size:14px;line-height:1.6;display:none}
+    .mm-history-warn.is-show{display:block}
+    .mm-history-warn .row{display:flex;gap:9px;margin-top:11px}
+    .mm-history-warn button{flex:1;border:none;border-radius:999px;padding:11px;font-weight:700;font-size:14px;cursor:pointer;background:#ef7fa8;color:#fff;box-shadow:0 4px 14px rgba(239,127,168,.4)}
+    .mm-history-warn button.ghost{background:#fff;color:#c2547e;box-shadow:inset 0 0 0 1.5px #f6c9da}
+    .mm-bottom-nav{position:fixed;left:14px;right:14px;bottom:calc(12px + var(--safe-bottom,0px));z-index:86;display:flex;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-radius:999px;padding:6px;box-shadow:0 10px 34px rgba(201,90,132,.28)}
+    body.mm-lock .mm-bottom-nav{display:none}
+    .mm-bottom-nav button{flex:1;border:none;background:transparent;border-radius:999px;padding:11px 4px;font-size:14px;font-weight:600;color:#a07c8d;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+    .mm-bottom-nav button.is-active{background:linear-gradient(135deg,#f78fb8,#ec6fa5);color:#fff;box-shadow:0 4px 14px rgba(236,111,165,.4)}
+    .mm-nav-badge{background:#fdf0f5;color:#c2547e;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+    .mm-bottom-nav button.is-active .mm-nav-badge{background:rgba(255,255,255,.35);color:#fff}
+    .app-shell{padding-bottom:calc(92px + var(--safe-bottom,0px))}
     .mm-export-top{position:fixed;top:10px;right:58px;z-index:61;border:none;background:#ef7fa8;color:#fff;font-weight:700;font-size:13px;padding:9px 16px;border-radius:999px;box-shadow:0 3px 12px rgba(239,127,168,.45);cursor:pointer;display:none}
     body.mm-watch-open .mm-export-top{display:block}
     .mm-swatches{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
@@ -2704,7 +2728,7 @@
         </button>
       </div>
 
-      <section id="mmHistory" class="mm-history is-hidden"><h3>历史记录</h3><div id="mmHistoryList"></div></section>
+      <!-- 历史记录入口在底部导航，单独开历史页 -->
 
       <!-- 4 步处理进度卡 -->
       <section id="processCard" class="card progress-card is-hidden">
@@ -3676,6 +3700,10 @@
         }
         state.selectedFile = file;
         state.videoObjectUrl = URL.createObjectURL(file);
+        /* 新视频绝不套旧字幕：选新文件立刻清空上一条字幕状态 */
+        state.segments = []; state.jobId = null;
+        state.activeSegIndex = -1; state.editingIndex = -1;
+        setPreviewReady(false); renderSubtitleList(); updateLiveCaptions();
 
         dom.selectedFileName.textContent = `${file.name} (${(file.size / 1048576).toFixed(1)} MB)`;
         applyVideoAspect(16, 9);
@@ -3864,6 +3892,8 @@
         dom.refineChip.classList.add("is-hidden");
 
         const glossary = getGlossaryText();
+        state.segments = []; state.jobId = null;
+        renderSubtitleList(); updateLiveCaptions();
         setPreviewReady(false);
         setStepLabels(currentSourceMode());
 
@@ -4061,6 +4091,7 @@
         dom.subtitleList.innerHTML = html;
         syncActiveSegmentHighlight(true);
       }
+      window.__mmRenderSubtitles = renderSubtitleList;
 
       function buildSegmentHtml(seg, idx) {
         const isActive = idx === state.activeSegIndex;
@@ -5599,37 +5630,127 @@
     })();
 </script>
 
+<section id="mmHistoryView" class="mm-history-view" aria-label="历史记录">
+  <div class="mm-history-head"><h2>字幕历史记录</h2>
+    <button id="mmHistoryClear" type="button" class="mm-history-clear">清空历史</button></div>
+  <div id="mmHistoryWarn" class="mm-history-warn"></div>
+  <div id="mmHistoryList" class="mm-history-list"></div>
+</section>
+<nav class="mm-bottom-nav" aria-label="主导航">
+  <button id="mmNavHome" type="button" class="is-active">🎬 出字</button>
+  <button id="mmNavHistory" type="button">🕘 历史 <span id="mmNavBadge" class="mm-nav-badge">0</span></button>
+  <button id="mmNavSettings" type="button">⚙ 设置</button>
+</nav>
 <script>
-/* 历史记录：生成过的字幕存 localStorage，点开恢复不重新生成 */
+/* 历史记录独立页：卡片列表/删除/清空；点开恢复对应字幕，
+   视频不匹配绝不套字幕，提示选原视频或只看字幕 */
 (function(){
-  var LS="miaomiao.history", list=document.getElementById("mmHistoryList"),
-      box=document.getElementById("mmHistory");
-  if(!list||!box) return;
+  var LS="miaomiao.history", view=document.getElementById("mmHistoryView"),
+      list=document.getElementById("mmHistoryList"),
+      warn=document.getElementById("mmHistoryWarn"),
+      badge=document.getElementById("mmNavBadge");
+  if(!view||!list) return;
+  var pending=null;
   function load(){ try{return JSON.parse(localStorage.getItem(LS)||"[]");}catch(_){return[];} }
+  function save(h){ try{localStorage.setItem(LS,JSON.stringify(h.slice(0,20)));}catch(_){} }
+  function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function fmt(t){var d=new Date(t),p=function(n){return String(n).padStart(2,"0");};
+    return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());}
   function render(){
-    var h=load();
-    box.classList.toggle("is-hidden",!h.length);
+    var h=load(); if(badge) badge.textContent=h.length;
+    if(!h.length){list.innerHTML='<div class="mm-history-empty">还没有历史记录<br>出完一次字，这里就会留一条</div>';return;}
     list.innerHTML=h.map(function(it,i){
-      var d=new Date(it.time);
-      return '<button type="button" class="mm-history-item" data-i="'+i+'"><span>'+(it.name||"未命名视频")+' · '+it.segments.length+'句</span><small>'+(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,"0")+':'+String(d.getMinutes()).padStart(2,"0")+'</small></button>';
+      var first=(it.segments&&it.segments[0]&&it.segments[0].zh)||"";
+      var thumb=it.thumb?'<span class="mm-history-thumb"><img src="'+it.thumb+'" alt=""></span>'
+                         :'<span class="mm-history-thumb">🎬</span>';
+      return '<div class="mm-history-card" data-i="'+i+'" role="button" tabindex="0">'+thumb+
+        '<span class="mm-history-meta"><span class="mm-history-name">'+esc(it.name||"未命名视频")+'</span>'+
+        '<span class="mm-history-sub" style="display:block">'+esc(first)+'</span>'+
+        '<span class="mm-history-time" style="display:block">'+(it.segments?it.segments.length:0)+' 句 · '+fmt(it.time)+'</span></span>'+
+        '<button type="button" class="mm-history-del" data-del="'+i+'" aria-label="删除">🗑</button></div>';
     }).join("");
+  }
+  function openPage(){render();view.classList.add("is-open");
+    document.getElementById("mmNavHistory").classList.add("is-active");
+    document.getElementById("mmNavHome").classList.remove("is-active");}
+  function closePage(){view.classList.remove("is-open");warn.classList.remove("is-show");
+    document.getElementById("mmNavHome").classList.add("is-active");
+    document.getElementById("mmNavHistory").classList.remove("is-active");}
+  document.getElementById("mmNavHistory").addEventListener("click",openPage);
+  document.getElementById("mmNavHome").addEventListener("click",function(){closePage();window.scrollTo({top:0});});
+  document.getElementById("mmNavSettings").addEventListener("click",function(){
+    closePage();
+    var p=document.querySelector(".upload-panel");
+    if(p)p.scrollIntoView({behavior:"smooth",block:"start"});});
+  document.getElementById("mmHistoryClear").addEventListener("click",function(){
+    if(!load().length)return;
+    if(confirm("清空全部历史记录？")){save([]);render();}});
+  function fileKey(f){return f?f.name+"|"+f.size+"|"+f.lastModified:"";}
+  function thumbOf(){
+    try{var v=document.getElementById("videoPlayer");
+      if(!v||!v.videoWidth)return null;
+      var c=document.createElement("canvas");c.width=160;
+      c.height=Math.max(90,Math.round(160*v.videoHeight/v.videoWidth));
+      c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+      return c.toDataURL("image/jpeg",0.7);}catch(_){return null;}
   }
   window.__mmSaveHistory=function(){
     var st=window.__mmState; if(!st||!st.segments||!st.segments.length||st.usingMock) return;
     var h=load().filter(function(it){return it.jobId!==st.jobId;});
     h.unshift({jobId:st.jobId,name:(st.selectedFile&&st.selectedFile.name)||"视频",
-      time:Date.now(),segments:st.segments.map(function(s){return{start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null};})});
-    try{localStorage.setItem(LS,JSON.stringify(h.slice(0,20)));}catch(_){}
-    render();
+      fileKey:fileKey(st.selectedFile),thumb:thumbOf(),time:Date.now(),
+      segments:st.segments.map(function(s){return{start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null};})});
+    save(h); render();
   };
-  list.addEventListener("click",function(e){
-    var b=e.target.closest(".mm-history-item"); if(!b) return;
-    var it=load()[Number(b.dataset.i)]; if(!it) return;
+  function restore(it,keepVideo){
     var st=window.__mmState; if(!st) return;
+    if(!keepVideo){ /* 只看字幕：清掉当前视频，绝不套错画面 */
+      var v=document.getElementById("videoPlayer");
+      if(v){try{v.pause();}catch(_){} v.removeAttribute("src"); v.load();
+        v.classList.add("is-hidden");}
+      var m=document.getElementById("mockPlayer"); if(m)m.classList.remove("is-hidden");
+      if(st.videoObjectUrl){URL.revokeObjectURL(st.videoObjectUrl);st.videoObjectUrl=null;}
+      st.selectedFile=null;
+      var fn=document.getElementById("selectedFileName");
+      if(fn)fn.textContent="历史字幕「"+(it.name||"")+"」· 未选原视频，只看字幕";
+    }
     st.jobId=it.jobId; st.usingMock=false;
     st.segments=it.segments.map(function(s,i){return{id:i,start:s.start,end:s.end,ko:s.ko,zh:s.zh,refined:!!s.refined,kind:s.kind||"caption",bbox:s.bbox||null,isUserEdited:false};});
+    if(window.__mmRenderSubtitles)window.__mmRenderSubtitles();
+    closePage();
     var btn=document.getElementById("mmEnterWatchBtn");
     if(btn){btn.classList.add("is-ready");btn.click();}
+  }
+  list.addEventListener("click",function(e){
+    var del=e.target.closest("[data-del]");
+    if(del){var h=load();h.splice(Number(del.dataset.del),1);save(h);render();return;}
+    var card=e.target.closest(".mm-history-card"); if(!card) return;
+    var it=load()[Number(card.dataset.i)]; if(!it) return;
+    var st=window.__mmState;
+    var match=st&&st.selectedFile&&it.fileKey&&fileKey(st.selectedFile)===it.fileKey;
+    if(match){restore(it,true);return;}
+    pending=it;
+    warn.innerHTML="这是「"+esc(it.name||"未命名视频")+"」的字幕，原视频不在当前页面，"+
+      "不会把字幕套到别的视频上。先选原视频再打开，或只看字幕。"+
+      '<div class="row"><button type="button" id="mmHistPick">选原视频</button>'+
+      '<button type="button" id="mmHistOnly" class="ghost">只看字幕</button></div>';
+    warn.classList.add("is-show");
+    document.getElementById("mmHistOnly").addEventListener("click",function(){pending=null;restore(it,false);});
+    document.getElementById("mmHistPick").addEventListener("click",function(){
+      closePage();document.getElementById("videoFileInput").click();});
+  });
+  /* 选了文件后核对是不是待打开历史的原视频 */
+  document.getElementById("videoFileInput").addEventListener("change",function(e){
+    if(!pending)return;
+    var f=e.target.files&&e.target.files[0], it=pending; pending=null;
+    if(!f)return;
+    if(it.fileKey&&fileKey(f)===it.fileKey){restore(it,true);}
+    else if(!it.fileKey&&f.name===it.name){restore(it,true);}
+    else{var st=window.__mmState;
+      var us=document.getElementById("uploadStatusText");
+      if(us)us.textContent="选的不是「"+(it.name||"")+"」原视频，历史字幕没有套上去，可重新点开始出字";
+      alert("选的不是原视频，历史字幕没有套上去。");}
   });
   render();
 })();
