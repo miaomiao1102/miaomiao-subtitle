@@ -3668,8 +3668,11 @@
       });
 
       async function checkBackendHealth() {
+        // 国内网络连 workers.dev 常超过1.6秒，超时太短会误判 Mock；
+        // 给8秒，失败再重试一次。
+        for (let attempt = 0; attempt < 2; attempt++) {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1600);
+        const timer = setTimeout(() => controller.abort(), 8000);
         try {
           const res = await fetch(API_BASE + "/api/health", { signal: controller.signal });
           clearTimeout(timer);
@@ -3683,8 +3686,9 @@
         } catch (_) {
           clearTimeout(timer);
         }
+        }
         state.backendHealthy = false;
-        dom.apiHealthBadge.textContent = "Mock 模式";
+        dom.apiHealthBadge.textContent = "后端连不上";
         dom.apiHealthBadge.className = "health-pill is-mock";
       }
 
@@ -3901,7 +3905,19 @@
         setPreviewReady(false);
         setStepLabels(currentSourceMode());
 
-        // 若后端在线且用户选择了真实视频文件，走真实后端接口
+        // 选了真实文件就必须走真实后端：开始前现查健康，失败明确报错，
+        // 绝不切换示例数据（示例只在没选文件时演示流程）。
+        if (state.selectedFile && !state.backendHealthy) {
+          try {
+            const h = await fetch(API_BASE + "/api/health");
+            state.backendHealthy = h.ok;
+          } catch (_) { state.backendHealthy = false; }
+          if (!state.backendHealthy) {
+            dom.uploadStatusText.textContent = "后端连不上，视频没有上传。检查网络后点「开始出字」重试。";
+            showToast("后端连不上，没有切换示例数据");
+            return;
+          }
+        }
         if (state.backendHealthy && state.selectedFile) {
           state.usingMock = false;
           dom.mockDataBadge.classList.add("is-hidden");
@@ -3929,11 +3945,13 @@
             startBackendPolling(data.id);
             return;
           } catch (err) {
-            showToast(`后端任务失败，自动切换示例演示 (${err.message})`);
+            dom.uploadStatusText.textContent = `上传失败（${err.message}），视频没有处理。点「开始出字」重试。`;
+            showToast("上传失败，没有切换示例数据");
+            return;
           }
         }
 
-        // 后端不可用或未选文件：自动运行内置示例完整流程
+        // 没选文件才跑内置示例演示流程
         startMockJobPipeline(glossary);
       });
 
@@ -3946,11 +3964,13 @@
       }
 
       function startBackendPolling(jobId) {
+        let pollFailures = 0;
         state.pollTimer = setInterval(async () => {
           try {
             const res = await fetch(API_BASE + `/api/jobs/${encodeURIComponent(jobId)}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const job = await res.json();
+            pollFailures = 0;
 
             if (job.error || job.status === "failed" || job.status === "error") {
               clearJobTimers();
@@ -3976,9 +3996,17 @@
               showToast("字幕生成完成");
             }
           } catch (_) {
-            clearJobTimers();
-            showToast("轮询中断，切换示例流程");
-            startMockJobPipeline(getGlossaryText());
+            // 网络抖一下不算任务失败：连续失败 15 次（约15秒）才停，
+            // 已出的字幕保留，绝不切换示例数据覆盖。
+            pollFailures += 1;
+            if (pollFailures === 3) {
+              dom.uploadStatusText.textContent = "和后端连接不稳，正在重连…已出的字幕不会丢。";
+            }
+            if (pollFailures >= 15) {
+              clearJobTimers();
+              dom.uploadStatusText.textContent = "和后端断开超过15秒，任务可能还在服务器跑。刷新页面或重新开始出字。";
+              showToast("连接中断，没有切换示例数据");
+            }
           }
         }, 1000);
       }
