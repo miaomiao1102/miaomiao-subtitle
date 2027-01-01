@@ -1,0 +1,14 @@
+{
+  "name": "喵喵字幕",
+  "short_name": "喵喵字幕",
+  "description": "AI视频字幕翻译与直播同传字幕",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

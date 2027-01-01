@@ -1,0 +1,268 @@
+import re
+
+from .adapters import Segment
+
+
+def _ts(seconds: float, sep: str) -> str:
+    ms = int(round(seconds * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
+
+
+def _lines(seg: Segment, lang: str) -> list[str]:
+    if lang == "ko":
+        return [seg.ko]
+    if lang == "zh":
+        return [seg.zh]
+    return [seg.zh, seg.ko]  # bilingual: Chinese first, Korean below
+
+
+def to_srt(segs: list[Segment], lang: str = "bilingual") -> str:
+    blocks = []
+    for i, seg in enumerate(segs, 1):
+        blocks.append(
+            f"{i}\n{_ts(seg.start, ',')} --> {_ts(seg.end, ',')}\n"
+            + "\n".join(_lines(seg, lang))
+        )
+    return "\n\n".join(blocks) + "\n"
+
+
+def to_vtt(segs: list[Segment], lang: str = "bilingual") -> str:
+    blocks = ["WEBVTT"]
+    for seg in segs:
+        blocks.append(
+            f"{_ts(seg.start, '.')} --> {_ts(seg.end, '.')}\n"
+            + "\n".join(_lines(seg, lang))
+        )
+    return "\n\n".join(blocks) + "\n"
+
+
+def _ass_ts(seconds: float) -> str:
+    cs = int(round(max(0.0, seconds) * 100))
+    h, cs = divmod(cs, 360000)
+    m, cs = divmod(cs, 6000)
+    s, cs = divmod(cs, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def _ass_escape(text: str) -> str:
+    return (text.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
+            .replace("\r", " ").replace("\n", " ").strip())
+
+
+FONT_SIZES = {"small": 81, "medium": 100, "large": 127}  # % of base
+BASE_FONT_RATIO = 0.052  # of frame height at 100%
+FONTS = {"sans": "Noto Sans CJK SC", "serif": "Noto Serif CJK SC"}
+# ASS colours are &HAABBGGRR (alpha 00=opaque, FF=transparent).
+# BorderStyle=3: opaque box, box colour = OutlineColour, padding = Outline.
+STYLES = {
+    "white_box":  dict(primary="&H00000000", outline_col="&H00FFFFFF",
+                       back_col="&H00FFFFFF", border_style=3, shadow=0),
+    "black_box":  dict(primary="&H00FFFFFF", outline_col="&H66000000",
+                       back_col="&H66000000", border_style=3, shadow=0),
+    "pink_box":   dict(primary="&H005B18C2", outline_col="&H00E8D6FF",
+                       back_col="&H00E8D6FF", border_style=3, shadow=0),
+    "cyan_glass": dict(primary="&H00FFFFFF", outline_col="&H55A87F0E",
+                       back_col="&H55A87F0E", border_style=3, shadow=0),
+    "outline":    dict(primary="&H00FFFFFF", outline_col="&H00000000",
+                       back_col="&H64000000", border_style=1, shadow=1),
+    "yellow_text": dict(primary="&H0000E6FF", outline_col="&H00000000",
+                        back_col="&H64000000", border_style=1, shadow=1),
+}
+WEIGHTS = {"normal": 0, "bold": -1, "extrabold": -1}
+
+# Each preset expressed as custom parameters; a request `custom` object is
+# merged over the chosen preset and overrides it field by field.
+PRESET_CUSTOM = {
+    "white_box":  dict(box="box", box_color="#ffffff", box_opacity=100,
+                       box_radius=8, font_color="#000000", outline="off",
+                       outline_color="#000000", outline_width=2, shadow="off"),
+    "black_box":  dict(box="box", box_color="#000000", box_opacity=60,
+                       box_radius=8, font_color="#ffffff", outline="off",
+                       outline_color="#000000", outline_width=2, shadow="off"),
+    "pink_box":   dict(box="box", box_color="#ffd6e8", box_opacity=100,
+                       box_radius=8, font_color="#c2185b", outline="off",
+                       outline_color="#c2185b", outline_width=2, shadow="off"),
+    "cyan_glass": dict(box="box", box_color="#0e7fa8", box_opacity=67,
+                       box_radius=8, font_color="#ffffff", outline="off",
+                       outline_color="#06384d", outline_width=2, shadow="off"),
+    "outline":    dict(box="none", box_color="#000000", box_opacity=60,
+                       box_radius=8, font_color="#ffffff", outline="on",
+                       outline_color="#000000", outline_width=3, shadow="on"),
+    "yellow_text": dict(box="none", box_color="#000000", box_opacity=60,
+                        box_radius=8, font_color="#ffe600", outline="on",
+                        outline_color="#000000", outline_width=3, shadow="on"),
+}
+CUSTOM_FIELDS = {"box", "box_color", "box_opacity", "box_radius",
+                 "font_color", "font_size", "weight", "font",
+                 "outline", "outline_color", "outline_width", "shadow"}
+_HEX_RE = re.compile(r"^#?[0-9a-fA-F]{6}$")
+
+
+def _ass_color(hex_color: str, opacity: float = 100) -> str:
+    """#RRGGBB + opacity% -> ASS &HAABBGGRR (alpha 00=opaque)."""
+    h = hex_color.lstrip("#")
+    r, g, b = h[0:2], h[2:4], h[4:6]
+    alpha = round((100 - opacity) / 100 * 255)
+    return f"&H{alpha:02X}{b}{g}{r}".upper()
+
+
+def validate_custom(custom) -> dict:
+    """Validate/normalize a custom style dict; raise ValueError if bad."""
+    if custom is None:
+        return {}
+    if not isinstance(custom, dict):
+        raise ValueError("custom must be an object")
+    unknown = set(custom) - CUSTOM_FIELDS
+    if unknown:
+        raise ValueError(f"unknown custom fields: {sorted(unknown)}")
+    out = {}
+    for field, allowed in (("box", {"none", "box"}),
+                           ("outline", {"on", "off"}),
+                           ("shadow", {"on", "off"}),
+                           ("font", set(FONTS)),
+                           ("weight", set(WEIGHTS))):
+        if field in custom:
+            if custom[field] not in allowed:
+                raise ValueError(f"invalid custom.{field}: {custom[field]}")
+            out[field] = custom[field]
+    for field in ("box_color", "font_color", "outline_color"):
+        if field in custom:
+            v = str(custom[field])
+            if not _HEX_RE.match(v):
+                raise ValueError(f"invalid custom.{field}: {v} (want #RRGGBB)")
+            out[field] = "#" + v.lstrip("#").lower()
+    for field, lo, hi in (("box_opacity", 0, 100), ("box_radius", 0, 40),
+                          ("outline_width", 0, 6), ("font_size", 60, 200)):
+        if field in custom:
+            try:
+                v = float(custom[field])
+            except (TypeError, ValueError):
+                raise ValueError(f"invalid custom.{field}: {custom[field]}")
+            if not lo <= v <= hi:
+                raise ValueError(
+                    f"invalid custom.{field}: {v} ({lo}-{hi})")
+            out[field] = v
+    return out
+
+
+def _font_pct(font_size) -> float:
+    if isinstance(font_size, (int, float)):
+        return min(200.0, max(60.0, float(font_size)))
+    if str(font_size).strip().isdigit():
+        return min(200.0, max(60.0, float(font_size)))
+    return float(FONT_SIZES.get(font_size, 100))
+
+
+def to_ass(segs: list[Segment], lang: str = "bilingual",
+           font_size="medium", position: str = "bottom",
+           width: int = 1280, height: int = 720,
+           style: str = "outline", font: str = "sans",
+           weight: str = "bold", onscreen: list | None = None,
+           custom: dict | None = None) -> str:
+    """ASS burn-in, 6 style presets plus free-form custom overrides.
+    font_size: small|medium|large or percent 60-200. font: sans|serif.
+    weight: normal|bold|extrabold (extrabold = bold + slight horizontal
+    stretch/extra outline, installed Noto CJK only ships Regular/Bold).
+    custom (merged over the preset): box none|box, box_color/box_opacity/
+    box_radius, font_color, font_size, weight, font, outline on|off +
+    outline_color/outline_width 0-6, shadow on|off. Note: ASS opaque-box
+    (BorderStyle=3) has no true rounded corners and its Outline field is
+    the box padding, so box_radius only widens padding here (the web
+    preview renders true CSS radius) and text outline does not draw
+    separately while a box is on.
+    lang: bilingual/zh burn ONLY the Chinese line -- the Korean stays as
+    the video's own on-screen text, Chinese sits below it near the bottom
+    (position=bottom) or above it at the top (position=top); we never
+    burn a second Korean line. ko burns only the Korean line."""
+    cust = validate_custom(custom)
+    if cust:
+        merged = dict(PRESET_CUSTOM.get(style, PRESET_CUSTOM["outline"]))
+        merged.update(cust)
+        font = merged.pop("font", font)
+        weight = merged.pop("weight", weight)
+        if "font_size" in merged:
+            font_size = merged.pop("font_size")
+        pct = _font_pct(font_size)
+        zh_px = max(14, round(height * BASE_FONT_RATIO * pct / 100))
+        primary = _ass_color(merged["font_color"])
+        shadow_px = max(1, round(zh_px * 0.06)) if merged["shadow"] == "on" else 0
+        if merged["box"] == "box":
+            border_style = 3
+            box_col = _ass_color(merged["box_color"], merged["box_opacity"])
+            outline_col = back_col = box_col
+            outline = max(4, round(zh_px * 0.18 + merged["box_radius"] * 0.6))
+        else:
+            border_style = 1
+            outline_col = _ass_color(merged["outline_color"])
+            back_col = "&H64000000"
+            if merged["outline"] == "on":
+                outline = max(1, round(merged["outline_width"]
+                                       * height / 720 * 1.5))
+                if weight == "extrabold":
+                    outline += max(1, round(zh_px * 0.03))
+            else:
+                outline = 0
+        st = dict(primary=primary, outline_col=outline_col,
+                  back_col=back_col, border_style=border_style,
+                  shadow=shadow_px)
+    else:
+        pct = _font_pct(font_size)
+        zh_px = max(14, round(height * BASE_FONT_RATIO * pct / 100))
+        st = STYLES.get(style, STYLES["outline"])
+        if st["border_style"] == 3:
+            outline = max(6, round(zh_px * 0.28))
+        else:
+            outline = max(2, round(zh_px * (0.13 if style == "yellow_text" else 0.09)))
+            if weight == "extrabold":
+                outline += max(1, round(zh_px * 0.03))
+    align = 8 if position == "top" else 2
+    if position == "bottom" and lang in ("bilingual", "zh"):
+        # Chinese goes under the original on-screen Korean, hugging the
+        # bottom edge so it does not cover that Korean line.
+        margin_v = max(10, round(height * 0.025))
+    else:
+        margin_v = max(16, round(height * 0.045))
+    margin_lr = max(20, round(width * 0.04))
+    bold = WEIGHTS.get(weight, -1)
+    scale_x = 104 if weight == "extrabold" else 100
+    font_name = FONTS.get(font, FONTS["sans"])
+    header = f"""[Script Info]
+Title: Export subtitles
+ScriptType: v4.00+
+PlayResX: {width}
+PlayResY: {height}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Onscreen,{font_name},{max(12, round(height * 0.034))},&H00FFFFFF,&H000000FF,&H80000000,&H80000000,-1,0,0,0,100,100,0,0,3,{max(4, round(height * 0.012))},0,8,{margin_lr},{margin_lr},{margin_v},1
+Style: Default,{font_name},{zh_px},{st['primary']},&H000000FF,{st['outline_col']},{st['back_col']},{bold},0,0,0,{scale_x},100,0,0,{st['border_style']},{outline},{st['shadow']},{align},{margin_lr},{margin_lr},{margin_v},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    events = []
+    for seg in segs:
+        # bilingual/zh: burn Chinese only, keep original Korean on screen.
+        text = _ass_escape(seg.ko if lang == "ko" else seg.zh)
+        if not text:
+            continue
+        events.append(
+            f"Dialogue: 0,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"
+            f"Default,,0,0,0,,{text}")
+    for it in onscreen or []:
+        zh = _ass_escape(str(it.get("zh", "")))
+        if not zh:
+            continue
+        cx = round((float(it.get("x", 0)) + float(it.get("w", 0)) / 2) * width)
+        below = round((float(it.get("y", 0)) + float(it.get("h", 0))) * height) + 4
+        below = min(below, height - 8)
+        events.append(
+            f"Dialogue: 1,{_ass_ts(float(it.get('start', 0)))},"
+            f"{_ass_ts(float(it.get('end', 0)))},Onscreen,,0,0,0,,"
+            f"{{\\an8\\pos({cx},{below})}}{zh}")
+    return header + "\n".join(events) + "\n"

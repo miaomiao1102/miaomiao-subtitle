@@ -1,0 +1,413 @@
+"""Korean video subtitle translation backend (MVP, function-first).
+
+Flow: upload video -> ffmpeg extract audio -> transcribe (ko) ->
+translate (zh) -> bilingual SRT/VTT. UI is a bare placeholder;
+the real UI will be built separately against API.md.
+"""
+import json
+import shutil
+import subprocess
+import threading
+import time
+import uuid
+from dataclasses import asdict
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel
+
+from . import adapters, config, onscreen as onscreen_mod
+from .subtitles import to_ass, to_srt, to_vtt, validate_custom
+
+app = FastAPI(title="Korean Subtitle Site API", version="0.1.0")
+
+JOBS_FILE = config.DATA_DIR / "jobs.json"
+_jobs: dict = {}
+_lock = threading.Lock()
+
+
+def _save_jobs():
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    JOBS_FILE.write_text(json.dumps(_jobs, ensure_ascii=False, indent=2))
+
+
+def _load_jobs():
+    global _jobs
+    if JOBS_FILE.exists():
+        try:
+            _jobs = json.loads(JOBS_FILE.read_text())
+        except json.JSONDecodeError:
+            _jobs = {}
+
+
+_load_jobs()
+
+
+def _set_job(job_id: str, **fields):
+    with _lock:
+        _jobs[job_id].update(fields)
+        _save_jobs()
+
+
+def _probe_duration(path: Path) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, timeout=60,
+    )
+    if out.returncode != 0:
+        raise RuntimeError(f"ffprobe failed: {out.stderr[-300:]}")
+    return float(out.stdout.strip())
+
+
+def _extract_audio(src: Path, dst: Path):
+    out = subprocess.run(
+        ["ffmpeg", "-y", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000",
+         "-c:a", "pcm_s16le", str(dst)],
+        capture_output=True, text=True, timeout=600,
+    )
+    if out.returncode != 0:
+        raise RuntimeError(f"ffmpeg extract failed: {out.stderr[-300:]}")
+
+
+def _process(job_id: str, src: Path):
+    try:
+        _set_job(job_id, status="processing", progress=10, stage="probe")
+        duration = _probe_duration(src)
+        if duration > config.MAX_DURATION_SEC:
+            raise RuntimeError(
+                f"video too long: {duration:.0f}s > limit {config.MAX_DURATION_SEC}s")
+        _set_job(job_id, duration_sec=round(duration, 2), progress=25, stage="extract_audio")
+        audio = config.OUTPUT_DIR / f"{job_id}.wav"
+        _extract_audio(src, audio)
+
+        _set_job(job_id, progress=45, stage="transcribe",
+                 transcribe_provider=config.TRANSCRIBE_PROVIDER)
+        segs = adapters.transcribe(str(audio), duration)
+
+        _set_job(job_id, progress=75, stage="translate",
+                 translate_provider=config.TRANSLATE_PROVIDER)
+        segs = adapters.translate(segs)
+
+        seg_dicts = [asdict(s) for s in segs]
+        (config.OUTPUT_DIR / f"{job_id}.json").write_text(
+            json.dumps(seg_dicts, ensure_ascii=False, indent=2))
+        _set_job(job_id, status="done", progress=100, stage="done",
+                 segments=seg_dicts, finished_at=time.time())
+        threading.Thread(target=_run_onscreen, args=(job_id,),
+                         daemon=True).start()
+    except Exception as e:  # noqa: BLE001 - surface failure in job status
+        _set_job(job_id, status="failed", stage="failed", error=str(e),
+                 finished_at=time.time())
+
+
+@app.get("/api/health")
+def health():
+    return {
+        "ok": True,
+        "transcribe_provider": config.TRANSCRIBE_PROVIDER,
+        "translate_provider": config.TRANSLATE_PROVIDER,
+        "mock_mode": config.TRANSCRIBE_PROVIDER == "mock"
+        or config.TRANSLATE_PROVIDER == "mock",
+        "max_upload_mb": config.MAX_UPLOAD_MB,
+        "max_duration_sec": config.MAX_DURATION_SEC,
+    }
+
+
+@app.post("/api/jobs", status_code=202)
+async def create_job(file: UploadFile = File(...)):
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in config.ALLOWED_EXTENSIONS:
+        raise HTTPException(400, f"unsupported file type: {ext or '(none)'}")
+    job_id = uuid.uuid4().hex[:12]
+    src = config.UPLOAD_DIR / f"{job_id}{ext}"
+    size = 0
+    with open(src, "wb") as f:
+        while chunk := await file.read(1024 * 1024):
+            size += len(chunk)
+            if size > config.MAX_UPLOAD_MB * 1024 * 1024:
+                f.close()
+                src.unlink(missing_ok=True)
+                raise HTTPException(413, f"file too large > {config.MAX_UPLOAD_MB}MB")
+            f.write(chunk)
+    with _lock:
+        _jobs[job_id] = {
+            "id": job_id, "filename": file.filename, "size_bytes": size,
+            "status": "queued", "progress": 0, "stage": "queued", "src_path": str(src),
+            "created_at": time.time(),
+        }
+        _save_jobs()
+    threading.Thread(target=_process, args=(job_id, src), daemon=True).start()
+    return {"id": job_id, "status": "queued"}
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: str):
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    return job
+
+
+@app.get("/api/jobs/{job_id}/subtitles")
+def get_subtitles(job_id: str,
+                  format: str = Query("srt", pattern="^(srt|vtt|json)$"),
+                  lang: str = Query("bilingual", pattern="^(bilingual|zh|ko)$"),
+                  download: bool = False):
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    if job["status"] != "done":
+        raise HTTPException(409, f"job not done: {job['status']}")
+    segs = [adapters.Segment(**s) for s in job["segments"]]
+    if format == "json":
+        return JSONResponse(job["segments"])
+    text = to_srt(segs, lang) if format == "srt" else to_vtt(segs, lang)
+    headers = {}
+    if download:
+        headers["Content-Disposition"] = \
+            f'attachment; filename="{job_id}.{lang}.{format}"'
+    return PlainTextResponse(text, headers=headers,
+                             media_type="text/plain; charset=utf-8")
+
+
+
+def _run_onscreen(job_id: str):
+    try:
+        job = _jobs[job_id]
+        _set_job(job_id, onscreen_status="processing")
+        src = Path(job.get("src_path") or "")
+        if not src.exists():
+            hits = sorted(config.UPLOAD_DIR.glob(f"{job_id}.*"))
+            src = hits[0] if hits else src
+        items, prov = onscreen_mod.detect(
+            src, job.get("duration_sec") or 0)
+        _set_job(job_id, onscreen=items, onscreen_status="done",
+                 onscreen_provider=prov)
+    except Exception as e:  # noqa: BLE001
+        _set_job(job_id, onscreen=[], onscreen_status="failed",
+                 onscreen_error=str(e))
+
+
+@app.get("/api/jobs/{job_id}/onscreen")
+def get_onscreen(job_id: str):
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    if "onscreen" not in job and job.get("onscreen_status") != "processing":
+        threading.Thread(target=_run_onscreen, args=(job_id,),
+                         daemon=True).start()
+        return {"id": job_id, "status": "processing", "onscreen": []}
+    return {"id": job_id,
+            "status": job.get("onscreen_status", "done"),
+            "provider": job.get("onscreen_provider"),
+            "error": job.get("onscreen_error"),
+            "onscreen": job.get("onscreen", [])}
+
+
+class ExportRequest(BaseModel):
+    lang: str = "bilingual"          # bilingual | zh | ko
+    font_size: str | int | float = 100  # percent 60-200, or small|medium|large
+    position: str = "bottom"         # bottom | top
+    aspect: str = "original"         # original | vertical | horizontal
+    style: str = "outline"         # white_box|black_box|pink_box|cyan_glass|outline|yellow_text
+    font: str = "sans"               # sans (Noto Sans CJK) | serif (Noto Serif CJK)
+    weight: str = "bold"             # normal | bold | extrabold
+    segments: list | None = None     # optional hand-edited segments from UI
+    include_onscreen: bool = False   # burn zh labels under on-screen captions
+    onscreen: list | None = None     # optional hand-edited onscreen items
+    # Free-form style; when given it overrides the preset field by field.
+    # The same fields may also be sent flat at top level (custom wins).
+    custom: dict | None = None
+    box: str | None = None               # none | box
+    box_color: str | None = None         # #RRGGBB
+    box_opacity: float | None = None     # 0-100
+    box_radius: float | None = None      # 0-40 (ASS: padding approx.)
+    font_color: str | None = None        # #RRGGBB
+    outline: str | None = None           # on | off
+    outline_color: str | None = None     # #RRGGBB
+    outline_width: float | None = None   # 0-6
+    shadow: str | None = None            # on | off
+
+
+def _probe_video(path: Path) -> tuple[int, int]:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, timeout=60)
+    if out.returncode != 0 or "," not in out.stdout:
+        raise RuntimeError("no video stream (audio-only file cannot export video)")
+    w, h = out.stdout.strip().split(",")[:2]
+    return int(w), int(h)
+
+
+def _set_export(job_id: str, **fields):
+    with _lock:
+        _jobs[job_id].setdefault("export", {}).update(fields)
+        _save_jobs()
+
+
+def _run_export(job_id: str, req: ExportRequest):
+    try:
+        job = _jobs[job_id]
+        src = Path(job.get("src_path") or "")
+        if not src.exists():  # older jobs: find retained upload by id
+            hits = sorted(config.UPLOAD_DIR.glob(f"{job_id}.*"))
+            if not hits:
+                raise RuntimeError("original video file no longer available")
+            src = hits[0]
+        seg_src = req.segments or job.get("segments") or []
+        segs = [adapters.Segment(start=float(s["start"]), end=float(s["end"]),
+                                 ko=s.get("ko", ""), zh=s.get("zh", ""))
+                for s in seg_src]
+        if not segs:
+            raise RuntimeError("no subtitle segments to burn")
+        src_w, src_h = _probe_video(src)
+        duration = job.get("duration_sec") or _probe_duration(src)
+        if req.aspect == "vertical":
+            out_w, out_h = 720, 1280
+            vf = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280"
+        elif req.aspect == "horizontal":
+            out_w, out_h = 1280, 720
+            vf = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
+        else:
+            out_w, out_h = src_w - src_w % 2, src_h - src_h % 2
+            vf = f"scale={out_w}:{out_h}"
+        ass_path = config.OUTPUT_DIR / f"{job_id}.export.ass"
+        ass_path.write_text(to_ass(segs, req.lang, req.font_size,
+                                   req.position, out_w, out_h, req.style,
+                                   req.font, req.weight,
+                                   (req.onscreen if req.onscreen is not None
+                                    else job.get("onscreen"))
+                                   if req.include_onscreen else None,
+                                   custom=req.custom),
+                            encoding="utf-8")
+        ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
+        vf += f",ass='{ass_esc}'"
+        out_path = config.OUTPUT_DIR / f"{job_id}.subtitled.mp4"
+        _set_export(job_id, status="processing", progress=1)
+        proc = subprocess.Popen(
+            ["ffmpeg", "-y", "-i", str(src), "-vf", vf,
+             "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+             "-movflags", "+faststart", "-progress", "pipe:1",
+             "-nostats", str(out_path)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        last = 1
+        for line in proc.stdout:
+            if line.startswith("out_time_ms=") and duration > 0:
+                try:
+                    pct = int(int(line.split("=")[1]) / 1e6 / duration * 100)
+                except ValueError:
+                    continue
+                pct = max(last, min(99, pct))
+                if pct != last:
+                    last = pct
+                    _set_export(job_id, progress=pct)
+        stderr = proc.stderr.read()
+        if proc.wait() != 0:
+            raise RuntimeError(f"ffmpeg burn-in failed: {stderr[-400:]}")
+        _set_export(job_id, status="done", progress=100,
+                    file=out_path.name, width=out_w, height=out_h,
+                    finished_at=time.time())
+    except Exception as e:  # noqa: BLE001
+        _set_export(job_id, status="failed", error=str(e),
+                    finished_at=time.time())
+
+
+@app.post("/api/jobs/{job_id}/export-video", status_code=202)
+def export_video(job_id: str, req: ExportRequest):
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    if job["status"] != "done":
+        raise HTTPException(409, f"job not done: {job['status']}")
+    for field, allowed in (("lang", {"bilingual", "zh", "ko"}),
+                           ("position", {"bottom", "top"}),
+                           ("aspect", {"original", "vertical", "horizontal"}),
+                           ("style", {"white_box", "black_box", "pink_box",
+                                      "cyan_glass", "outline", "yellow_text"}),
+                           ("font", {"sans", "serif"}),
+                           ("weight", {"normal", "bold", "extrabold"})):
+        if getattr(req, field) not in allowed:
+            raise HTTPException(400, f"invalid {field}: {getattr(req, field)}")
+    fs = req.font_size
+    if isinstance(fs, (int, float)):
+        if not 60 <= fs <= 200:
+            raise HTTPException(400, f"invalid font_size percent: {fs} (60-200)")
+    elif fs not in {"small", "medium", "large"} and not str(fs).isdigit():
+        raise HTTPException(400, f"invalid font_size: {fs}")
+    flat = {k: getattr(req, k) for k in
+            ("box", "box_color", "box_opacity", "box_radius", "font_color",
+             "outline", "outline_color", "outline_width", "shadow")
+            if getattr(req, k) is not None}
+    if flat or req.custom:
+        try:
+            req.custom = validate_custom({**flat, **(req.custom or {})})
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    if (job.get("export") or {}).get("status") == "processing":
+        raise HTTPException(409, "export already in progress")
+    _set_export(job_id, status="queued", progress=0, error=None,
+                lang=req.lang, font_size=req.font_size,
+                position=req.position, aspect=req.aspect, style=req.style,
+                font=req.font, weight=req.weight, custom=req.custom,
+                started_at=time.time())
+    threading.Thread(target=_run_export, args=(job_id, req),
+                     daemon=True).start()
+    return {"id": job_id, "export_status": "queued"}
+
+
+@app.get("/api/jobs/{job_id}/export-video/status")
+def export_status(job_id: str):
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    exp = job.get("export")
+    if not exp:
+        raise HTTPException(404, "no export started for this job")
+    return {"id": job_id, **exp}
+
+
+@app.get("/api/jobs/{job_id}/export-video/download")
+def export_download(job_id: str):
+    job = _jobs.get(job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    exp = job.get("export") or {}
+    if exp.get("status") != "done":
+        raise HTTPException(409, f"export not done: {exp.get('status')}")
+    path = config.OUTPUT_DIR / exp["file"]
+    if not path.exists():
+        raise HTTPException(410, "exported file no longer available")
+    return FileResponse(path, media_type="video/mp4",
+                        filename=f"{job_id}.subtitled.mp4")
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    # Bare functional placeholder only. Real UI is built separately (see API.md).
+    return """<!doctype html><meta charset=utf-8>
+<title>韩语字幕翻译（功能占位页）</title>
+<h1>韩语视频字幕翻译</h1>
+<p>功能占位页，正式 UI 后续单独做。接口说明见 API.md。</p>
+<input type=file id=f accept="video/*,audio/*">
+<button onclick=up()>上传并生成字幕</button>
+<pre id=out></pre>
+<script>
+async function up(){
+  const fd=new FormData(); fd.append('file',document.getElementById('f').files[0]);
+  const r=await fetch('/api/jobs',{method:'POST',body:fd});
+  const j=await r.json(); const out=document.getElementById('out');
+  out.textContent='任务 '+j.id+' 处理中…';
+  const timer=setInterval(async()=>{
+    const s=await (await fetch('/api/jobs/'+j.id)).json();
+    out.textContent=JSON.stringify(s,null,2);
+    if(s.status==='done'||s.status==='failed'){
+      clearInterval(timer);
+      if(s.status==='done') out.textContent+='\\n下载: /api/jobs/'+j.id+'/subtitles?format=srt&download=true';
+    }
+  },1000);
+}
+</script>"""
