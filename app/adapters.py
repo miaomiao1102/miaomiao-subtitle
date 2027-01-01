@@ -139,6 +139,59 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[S
     return segs
 
 
+def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float) -> list[Segment]:
+    """Speech-to-Text V2 (Chirp), much better with noisy background audio."""
+    params, headers = _google_auth(config.GOOGLE_SPEECH_API_KEY)
+    audio_b64 = base64.b64encode(Path(audio_path).read_bytes()).decode()
+    region = config.SPEECH_V2_REGION
+    url = (f"https://{region}-speech.googleapis.com/v2/projects/"
+           f"{config.GOOGLE_PROJECT}/locations/{region}/recognizers/_:recognize")
+    body = {
+        "config": {
+            "explicitDecodingConfig": {
+                "encoding": "LINEAR16",
+                "sampleRateHertz": 16000,
+                "audioChannelCount": 1,
+            },
+            "languageCodes": [config.SOURCE_LANGUAGE],
+            "model": config.SPEECH_V2_MODEL,
+            "features": {"enableAutomaticPunctuation": True,
+                         "enableWordTimeOffsets": True},
+        },
+        "content": audio_b64,
+    }
+    r = httpx.post(url, params=params, headers=headers, json=body, timeout=180)
+    if r.status_code >= 400:
+        raise RuntimeError(f"Google Speech V2 {r.status_code}: {r.text[:300]}")
+    segs = []
+    for result in r.json().get("results", []):
+        alts = result.get("alternatives", [])
+        if not alts:
+            continue
+        text = alts[0].get("transcript", "").strip()
+        if not text:
+            continue
+        words = alts[0].get("words", [])
+        def _t(v):
+            return float(str(v).rstrip("s")) if v else 0.0
+        if words:
+            start, end = _t(words[0].get("startOffset")), _t(words[-1].get("endOffset"))
+        else:
+            start, end = 0.0, chunk_dur
+        segs.append(Segment(offset + start, offset + max(end, start + 0.5), text))
+    return segs
+
+
+def _recognize_chunk_any(audio_path: str, offset: float, chunk_dur: float) -> list[Segment]:
+    try:
+        segs = _recognize_chunk_v2(audio_path, offset, chunk_dur)
+        if segs:
+            return segs
+    except Exception:
+        pass
+    return _recognize_chunk(audio_path, offset, chunk_dur)
+
+
 def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
     """Google Cloud Speech-to-Text, chunked for long audio.
 
@@ -149,7 +202,7 @@ def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
     """
     chunk_sec = 50.0
     if duration <= chunk_sec:
-        return _recognize_chunk(audio_path, 0.0, duration)
+        return _recognize_chunk_any(audio_path, 0.0, duration)
     segs: list[Segment] = []
     with tempfile.TemporaryDirectory(prefix="stt-chunks-") as tmp:
         offset = 0.0
@@ -164,7 +217,7 @@ def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
             )
             if out.returncode != 0:
                 raise RuntimeError(f"ffmpeg chunk failed: {out.stderr[-300:]}")
-            segs.extend(_recognize_chunk(
+            segs.extend(_recognize_chunk_any(
                 chunk_path, offset, min(chunk_sec, duration - offset)))
             offset += chunk_sec
             idx += 1

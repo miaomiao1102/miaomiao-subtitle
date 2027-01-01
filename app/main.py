@@ -106,7 +106,9 @@ def _probe_duration(path: Path) -> float:
 
 def _extract_audio(src: Path, dst: Path):
     out = subprocess.run(
-        ["ffmpeg", "-y", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000",
+        ["ffmpeg", "-y", "-i", str(src), "-vn", "-af",
+         "highpass=f=80,afftdn=nf=-25,dynaudnorm=f=150:g=15",
+         "-ac", "1", "-ar", "16000",
          "-c:a", "pcm_s16le", str(dst)],
         capture_output=True, text=True, timeout=600,
     )

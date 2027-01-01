@@ -30,6 +30,9 @@ WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 OCR_PROVIDER = os.getenv("OCR_PROVIDER", "auto").lower()
 
 SPEECH_MODEL = os.getenv("SPEECH_MODEL", "video")
+GOOGLE_PROJECT = os.getenv("GOOGLE_PROJECT", "tokyo-vpn-519422")
+SPEECH_V2_REGION = os.getenv("SPEECH_V2_REGION", "us-central1")
+SPEECH_V2_MODEL = os.getenv("SPEECH_V2_MODEL", "chirp_2")
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
 MAX_DURATION_SEC = int(os.getenv("MAX_DURATION_SEC", "3600"))  # 1 hour
 # Invite code gate: empty = no check (local dev); set in production.
