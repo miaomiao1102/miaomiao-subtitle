@@ -2458,7 +2458,7 @@
 
         <div class="group-picker">
           <input id="groupSearchInput" type="text" class="group-search-input" autocomplete="off"
-            placeholder="选填：搜索团名，自动带入成员词库（如：IVE / 芙 / 아이브）" />
+            placeholder="选填：搜索团名，自动带入成员词库（如：IVE / 아이브）" />
           <div id="groupDropdown" class="group-dropdown is-hidden"></div>
         </div>
         <div id="selectedGroups" class="selected-groups"></div>
@@ -3422,7 +3422,7 @@
       const selectedGroupNames = new Set();
 
       function groupGlossaryText(group) {
-        const parts = [group.en, group.zh, group.ko, group.fandom].filter(Boolean);
+        const parts = [group.en, group.ko, group.fandom].filter(Boolean);
         group.members.forEach((m) => { parts.push(m.split("|").join(" ")); });
         return parts.join(", ");
       }
@@ -3442,9 +3442,9 @@
       function renderGroupDropdown() {
         const q = dom.groupSearchInput.value.trim().toLowerCase();
         const hits = IDOL_GROUPS.filter((g) => !q ||
-          [g.en, g.zh, g.ko, g.fandom].join(" ").toLowerCase().includes(q));
+          [g.en, g.zh, g.ko, g.fandom, g.members.join(" ")].join(" ").toLowerCase().includes(q));
         dom.groupDropdown.innerHTML = hits.length
-          ? hits.map((g) => `<button type="button" class="group-option ${selectedGroupNames.has(g.en) ? "is-selected" : ""}" data-group="${escapeHtml(g.en)}"><span>${escapeHtml(g.en)}${g.zh ? " · " + escapeHtml(g.zh) : ""}</span><small>${selectedGroupNames.has(g.en) ? "已选 ✓" : escapeHtml(g.ko)}</small></button>`).join("")
+          ? hits.map((g) => `<button type="button" class="group-option ${selectedGroupNames.has(g.en) ? "is-selected" : ""}" data-group="${escapeHtml(g.en)}"><span>${escapeHtml(g.en)}</span><small>${selectedGroupNames.has(g.en) ? "已选 ✓" : escapeHtml(g.ko)}</small></button>`).join("")
           : `<div class="group-empty">没找到这个团，可以在下面手动补充词里自己填</div>`;
         dom.groupDropdown.classList.remove("is-hidden");
       }
@@ -4069,8 +4069,8 @@
       updateExportPreview();
 
       const MOCK_ONSCREEN = [
-        { start:0, end:4.8, x:0.06, y:0.08, w:0.34, h:0.07, ko:"[mock] 오늘의 미션", zh:"[mock] 今天的任务" },
-        { start:5.4, end:10.2, x:0.58, y:0.78, w:0.36, h:0.07, ko:"[mock] 자막: 하오의 하루", zh:"[mock] 字幕：昊的一天" }
+        { start:0, end:4.8, x:0.06, y:0.08, w:0.34, h:0.07, ko:"[mock] 오늘의 미션", zh:"" },
+        { start:5.4, end:10.2, x:0.58, y:0.78, w:0.36, h:0.07, ko:"[mock] 자막: 하오의 하루", zh:"" }
       ];
       let onscreenItems = [];
       function fmtOsTime(t){ const m=Math.floor(t/60), sec=Math.floor(t%60);
