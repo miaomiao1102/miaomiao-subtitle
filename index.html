@@ -2389,7 +2389,7 @@
 
     /* 2027-01-01 四点修正：视频不挡实时字幕/句数切换/粉框无深描边/收紧留白 */
     .live-caption-stack{position:relative}
-    .live-mode-toggle{position:absolute;top:8px;right:10px;z-index:5;border:0;background:#fdf0f5;color:#d96b95;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;box-shadow:0 2px 8px rgba(239,127,168,.18);cursor:pointer}
+    .live-caption-stack{cursor:pointer}
     .live-caption-stack.show-one .live-caption-prev{display:none!important}
     .live-caption-prev{padding-left:58px!important;padding-right:58px!important}
     .subtitle-section{background:#fdf0f5!important;border:none!important;border-radius:20px;padding:10px 10px 6px!important;box-shadow:none!important}
@@ -2466,9 +2466,10 @@
     #moduleVideo.is-playing-layout .control-dock .dock-row{display:flex!important;flex-wrap:wrap;gap:8px;margin-bottom:10px}
     #moduleVideo.is-playing-layout .control-dock .dock-row:last-child{margin-bottom:0}
 
-    /* ===== 导出/观看独立界面（2027-01-02 完全重改） ===== */
+    /* ===== 效果预览/字幕预览独立界面（2027-01-02 完全重改） ===== */
     body.mm-lock{overflow:hidden!important}
     .mm-entry{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .mm-entry-single{grid-template-columns:1fr}
     .mm-entry-btn{border:none;border-radius:20px;padding:18px 10px 15px;cursor:pointer;text-align:center;box-shadow:0 4px 16px rgba(239,127,168,.20)}
     .mm-entry-btn .mm-entry-title{display:block;font-size:17px;font-weight:700}
     .mm-entry-btn .mm-entry-sub{display:block;margin-top:4px;font-size:11.5px;font-weight:500;opacity:.82}
@@ -2479,7 +2480,7 @@
     .mm-view{position:fixed;inset:0;height:100dvh;z-index:90;background:#fff7fa;display:none}
     .mm-view.is-open{display:flex;flex-direction:column}
     .mm-back{position:absolute;top:calc(10px + var(--safe-top,0px));left:12px;z-index:8;width:38px;height:38px;border-radius:50%;border:none;background:#fff;color:#d96b95;font-size:24px;line-height:1;font-weight:600;box-shadow:0 3px 12px rgba(239,127,168,.28),0 1px 4px rgba(30,35,45,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 2px 3px 0}
-    /* 导出界面：舞台锁死，body 不滚，只有参数面板内部滚 */
+    /* 效果预览界面：舞台锁死，body 不滚，只有参数面板内部滚 */
     .mm-export-layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
     .mm-stage-area{position:relative;flex:none;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff7fa,#fdf0f5);overflow:hidden;padding:10px;box-sizing:border-box}
     .mm-frame{position:relative;flex:none;background:#22262e;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(30,35,45,.20)}
@@ -2496,7 +2497,7 @@
     .mm-hint.is-show{opacity:1}
     .mm-play-fab{position:absolute;right:10px;bottom:10px;z-index:4;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.88);color:#c05a84;font-size:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;padding:0}
     .mm-params{flex:1 1 auto;min-height:0;min-width:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(239,127,168,.14);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden}
-    .mm-params-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 16px 10px;display:flex;flex-direction:column;gap:13px}
+    .mm-params-scroll{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 16px 10px;display:flex;flex-direction:column;gap:13px}
     .mm-params-foot{flex:none;padding:6px 16px calc(8px + var(--safe-bottom,0px));display:flex;flex-direction:row;gap:8px;background:#fff;box-shadow:0 -4px 14px rgba(239,127,168,.12)}
     .mm-progress{display:flex;align-items:center;gap:9px;flex:none}
     .mm-progress button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;width:34px;height:30px;cursor:pointer;font-size:12px;flex:none;padding:0}
@@ -2522,7 +2523,10 @@
     .mm-switch .mm-track::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .18s}
     .mm-switch input:checked + .mm-track{background:#ef7fa8}
     .mm-switch input:checked + .mm-track::after{transform:translateX(19px)}
-    .mm-pos-row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#8c94a3}
+    .mm-params-scroll>*{min-width:0;max-width:100%}
+    .mm-pos-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:12.5px;color:#8c94a3}
+    .mm-pos-row span{min-width:0}
+    .mm-pos-row button{flex:none}
     .mm-pos-row button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;padding:6px 14px;cursor:pointer;font-size:12.5px}
     .mm-status{font-size:12.5px;color:#8c94a3;text-align:center;min-height:16px}
     .mm-export-btn{border:none;background:#ef7fa8;color:#fff;font-size:14px;font-weight:700;border-radius:999px;padding:8px 10px;cursor:pointer;box-shadow:0 4px 14px rgba(239,127,168,.45);flex:1 1 0;min-width:0;white-space:nowrap}
@@ -2532,14 +2536,42 @@
       .mm-export-layout{flex-direction:row}.mm-stage-area{height:auto!important}
       .mm-params{border-radius:22px 0 0 22px;box-shadow:-6px 0 24px rgba(239,127,168,.14)}
       .mm-presets{grid-template-columns:repeat(2,1fr)}
+      /* 横屏右侧面板整体缩小：字/按钮/间距/控件高度都调小，刚好填满不横滚 */
+      .mm-params-scroll{padding:9px 12px 8px;gap:9px}
+      .mm-params-foot{padding:5px 12px calc(6px + var(--safe-bottom,0px));gap:7px}
+      .mm-progress{gap:7px}
+      .mm-progress button{width:28px;height:24px;font-size:11px}
+      .mm-progress .mm-time{font-size:10.5px}
+      .mm-group-label{font-size:11px;margin-bottom:5px}
+      .mm-opts{gap:5px}
+      .mm-opt{padding:5px 11px;font-size:12px}
+      .mm-presets{gap:6px}
+      .mm-preset{padding:8px 2px 6px;border-radius:11px}
+      .mm-preset .mm-preset-sample{font-size:13px}
+      .mm-preset .mm-preset-name{margin-top:4px;font-size:10px}
+      .mm-row{gap:7px;font-size:12px}
+      .mm-row .mm-name{width:54px}
+      .mm-row input[type=color]{width:32px;height:24px}
+      .mm-row .mm-val{width:38px;font-size:11px}
+      .mm-switch{width:38px;height:21px}
+      .mm-switch .mm-track::after{top:3px;left:3px;width:15px;height:15px}
+      .mm-switch input:checked + .mm-track::after{transform:translateX(17px)}
+      .mm-pos-row{gap:7px;font-size:11px}
+      .mm-pos-row button{padding:4px 10px;font-size:11px}
+      .mm-status{font-size:11px;min-height:13px}
+      .mm-export-btn,.mm-download-btn{font-size:13px;padding:7px 8px}
     }
-    /* 观看界面：双语对照搬入独立界面，布局锁死省空间 */
+    /* 字幕预览界面：双语对照搬入独立界面，布局锁死省空间 */
     .mm-watch-layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
     .mm-watch-layout .video-stage{display:flex;flex-direction:column;gap:8px;flex:none;padding:54px 12px 4px;border:none!important;box-shadow:none!important;background:transparent}
     .mm-watch-layout .player-sticky{position:static!important;top:auto!important;padding:0;margin:0}
     .mm-watch-layout .player-frame{--player-max-h:36dvh;position:relative;flex:none;overflow:hidden}
     .mm-watch-layout .live-caption-stack{position:relative;flex:none;padding:8px 14px!important}
-    .mm-watch-layout .control-dock{position:static!important;transform:none!important;flex:none;margin:0;padding:8px 10px;border-radius:16px;box-shadow:0 2px 10px rgba(30,35,45,.06)}
+    /* 字幕预览功能区：收进齿轮底部抽屉，不再一排按钮占地方 */
+    body:has(#mmWatchView.is-open) .gear-circle-btn{display:inline-flex;position:fixed;top:calc(10px + var(--safe-top,0px));right:12px;z-index:98}
+    body:has(#mmWatchView.is-open) .dock-mask{z-index:96}
+    .mm-watch-layout .control-dock{position:fixed!important;left:0;right:0;bottom:0;z-index:97;margin:0;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + var(--safe-bottom,0px));transform:translateY(110%);transition:transform .32s cubic-bezier(.32,.72,.24,1);box-shadow:0 -12px 40px rgba(30,35,45,.18)}
+    .mm-watch-layout .control-dock.is-open{transform:translateY(0)}
     .mm-watch-layout .control-dock .dock-toggle{display:none!important}
     .mm-watch-layout .control-dock .dock-row{display:flex!important;flex-wrap:wrap;gap:7px;margin-bottom:7px}
     .mm-watch-layout .control-dock .dock-row:last-child{margin-bottom:0}
@@ -2620,12 +2652,19 @@
           <button type="button" class="translate-mode-btn" data-translate-mode="ai">✦ AI翻译</button>
           <button type="button" class="translate-mode-btn" data-translate-mode="mt">机翻</button>
           <span class="ai-provider-wrap" id="aiProviderWrap">
-            <button type="button" class="ai-provider-btn" data-ai-provider="gemini">哈基米</button>
+            <button type="button" class="ai-provider-btn" data-ai-provider="gemini">Gemini</button>
             <button type="button" class="ai-provider-btn" data-ai-provider="qwen">千问</button>
           </span>
           <span class="translate-mode-hint" id="translateModeHint"></span>
         </div>
 
+
+        <div class="translate-mode-row" id="sourceModeRow">
+          <span class="translate-mode-label">字幕来源</span>
+          <button type="button" class="translate-mode-btn" data-source-mode="listen">🎧 听写</button>
+          <button type="button" class="translate-mode-btn" data-source-mode="onscreen">🖼 画面字幕</button>
+          <span class="translate-mode-hint" id="sourceModeHint"></span>
+        </div>
 
         <div class="upload-actions">
           <span id="uploadStatusText" class="status-note">就绪：支持本地预览与自动降级演示</span>
@@ -2634,14 +2673,10 @@
       </section>
 
       <!-- 导出 / 观看：两个大按钮进入各自独立界面 -->
-      <div class="mm-entry">
-        <button id="mmEnterExportBtn" type="button" class="mm-entry-btn mm-entry-export">
-          <span class="mm-entry-title">🎬 导出模式</span>
-          <span class="mm-entry-sub">调样式拖位置，导出字幕视频</span>
-        </button>
+      <div class="mm-entry mm-entry-single">
         <button id="mmEnterWatchBtn" type="button" class="mm-entry-btn mm-entry-watch">
-          <span class="mm-entry-title">📖 观看模式</span>
-          <span class="mm-entry-sub">双语对照看，学韩语</span>
+          <span class="mm-entry-title">📖 字幕预览</span>
+          <span class="mm-entry-sub">双语对照改字幕，设置里点「导出视频」进效果预览</span>
         </button>
       </div>
 
@@ -2689,7 +2724,6 @@
 
       <!-- 实时字幕框：1=当前句（大），2=上一句（小，横屏显示），切换上滚 -->
       <section id="liveCaptionStack" class="live-caption-stack" aria-label="实时字幕">
-        <button id="liveModeToggleBtn" type="button" class="live-mode-toggle">看两句</button>
         <div id="liveCaptionCurrent" class="live-caption live-caption-current">
           <div class="live-caption-inner">
             <div id="liveCaptionCurrentZh" class="live-caption-zh">等待字幕…</div>
@@ -2722,7 +2756,7 @@
           <button id="copyAllZhBtn" type="button" class="dock-btn">复制全部中文</button>
           <button id="exportSrtBtn" type="button" class="dock-btn">导出 SRT</button>
           <button id="exportVttBtn" type="button" class="dock-btn">导出 VTT</button>
-          <button id="exportVideoBtn" type="button" class="dock-btn btn-primary export-video-btn">🎬 导出字幕视频</button>
+          <button id="exportVideoBtn" type="button" class="dock-btn btn-primary export-video-btn">🎬 导出视频</button>
         </div>
       </section>
 
@@ -2877,8 +2911,8 @@
   </div>
 
 
-  <!-- 导出界面（独立全屏）：画面只留视频+字幕，参数在下方/右方 30% -->
-  <section id="mmExportView" class="mm-view" aria-label="导出模式">
+  <!-- 效果预览界面（独立全屏）：画面只留视频+字幕，参数在下方/右方 30% -->
+  <section id="mmExportView" class="mm-view" aria-label="效果预览">
     <button id="mmExportBackBtn" type="button" class="mm-back" aria-label="返回">‹</button>
     <div class="mm-export-layout">
       <div id="mmStageArea" class="mm-stage-area">
@@ -2925,8 +2959,8 @@
         <div class="mm-row"><span class="mm-name">字号</span>
           <input id="mmFontSize" type="range" min="30" max="200" step="5" value="100" aria-label="字号" />
           <span class="mm-val" id="mmFontSizeVal">100%</span></div>
-        <div class="mm-row"><span class="mm-name">字重</span>
-          <input id="mmFontWeight" type="range" min="100" max="900" step="10" value="700" aria-label="字重" />
+        <div class="mm-row"><span class="mm-name">粗细</span>
+          <input id="mmFontWeight" type="range" min="100" max="900" step="10" value="700" aria-label="粗细" />
           <span class="mm-val" id="mmFontWeightVal">700</span></div>
         <div class="mm-row"><span class="mm-name">文字颜色</span>
           <input id="mmFontColor" type="color" value="#ffffff" aria-label="文字颜色" />
@@ -2945,9 +2979,6 @@
         <div class="mm-row"><span class="mm-name">底条透明度</span>
           <input id="mmBoxOpacity" type="range" min="0" max="100" step="5" value="55" aria-label="底条不透明度" />
           <span class="mm-val" id="mmBoxOpacityVal">55%</span></div>
-        <div class="mm-row"><span class="mm-name">行距</span>
-          <input id="mmLineSpacing" type="range" min="100" max="180" step="5" value="130" aria-label="行距" />
-          <span class="mm-val" id="mmLineSpacingVal">1.30</span></div>
         <div class="mm-pos-row"><span id="mmPosLabel">字幕位置：横 50% · 纵 86%</span>
           <button id="mmPosResetBtn" type="button">回到底部居中</button></div>
         <div class="mm-status" id="mmStatus"></div>
@@ -2960,8 +2991,8 @@
     </div>
   </section>
 
-  <!-- 观看界面（独立全屏）：双语对照，内容由 JS 搬入 -->
-  <section id="mmWatchView" class="mm-view" aria-label="观看模式">
+  <!-- 字幕预览界面（独立全屏）：双语对照，内容由 JS 搬入 -->
+  <section id="mmWatchView" class="mm-view" aria-label="字幕预览">
     <button id="mmWatchBackBtn" type="button" class="mm-back" aria-label="返回">‹</button>
     <div id="mmWatchLayout" class="mm-watch-layout"></div>
   </section>
@@ -3528,7 +3559,6 @@
         dom.moduleVideo.classList.toggle("controls-visible");
       }
       dom.playerFrame.addEventListener("click", toggleLandscapeControls);
-      dom.liveCaptionStack.addEventListener("click", toggleLandscapeControls);
       landscapeMq.addEventListener?.("change", (e) => {
         if (!e.matches) dom.moduleVideo.classList.remove("controls-visible");
       });
@@ -3753,7 +3783,7 @@
       });
 
       dom.startJobBtn.addEventListener("click", async () => {
-        /* 出字留在上传页看进度，完成后点导出/观看大按钮进独立界面 */
+        /* 出字留在上传页看进度，完成后点字幕预览大按钮进独立界面 */
         lastLiveCaptionIndex = -2;
         updateLiveCaptions();
         clearJobTimers();
@@ -3781,6 +3811,7 @@
             if (glossary) fd.append("glossary", glossary);
             fd.append("translate_mode", window.__mmTranslateMode ? window.__mmTranslateMode() : "ai");
             fd.append("ai_provider", window.__mmAiProvider ? window.__mmAiProvider() : "gemini");
+            fd.append("source_mode", window.__mmSourceMode ? window.__mmSourceMode() : "listen");
 
             const res = await fetch(API_BASE + "/api/jobs", { method: "POST", headers: inviteHeaders(), body: fd });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -4425,6 +4456,8 @@
       }
       dom.exportVideoBtn.addEventListener("click", () => {
         if (!state.segments.length) return showToast("先生成字幕再导出视频");
+        // 字幕预览设置里点「导出视频」→ 进效果预览（改过的字幕随导出一起走）
+        if (window.__mmOpenExport) { window.__mmOpenExport(); return; }
         dom.exportPanelMask.classList.remove("is-hidden");
         loadOnscreen();
       });
@@ -4838,11 +4871,12 @@
     (function(){var g=document.getElementById('gearBtn'),d=document.getElementById('controlDock'),m=document.getElementById('dockMask');if(!g||!d||!m)return;function setOpen(o){d.classList.toggle('is-open',o);m.classList.toggle('is-open',o);}g.addEventListener('click',function(){setOpen(!d.classList.contains('is-open'));});m.addEventListener('click',function(){setOpen(false);});})();
     </script>
 <script>
-    (function(){var s=document.getElementById('liveCaptionStack'),b=document.getElementById('liveModeToggleBtn');if(!s||!b)return;try{if(localStorage.getItem('liveCaptionMode')==='one'){s.classList.add('show-one');b.textContent='只看当前句';}}catch(e){}b.addEventListener('click',function(ev){ev.stopPropagation();var one=s.classList.toggle('show-one');b.textContent=one?'只看当前句':'看两句';try{localStorage.setItem('liveCaptionMode',one?'one':'two');}catch(e){}});})();
+    /* 点字幕本身切换看一句/两句，不加按钮不加提示字 */
+    (function(){var s=document.getElementById('liveCaptionStack');if(!s)return;try{if(localStorage.getItem('liveCaptionMode')==='one')s.classList.add('show-one');}catch(e){}s.addEventListener('click',function(){var one=s.classList.toggle('show-one');try{localStorage.setItem('liveCaptionMode',one?'one':'two');}catch(e){}});})();
 </script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 <script>
-/* ===== 导出/观看独立界面 + 词表记忆（2027-01-02 完全重改） =====
+/* ===== 效果预览/字幕预览独立界面 + 词表记忆（2027-01-02 完全重改） =====
    所见即所得换算（与后端 app/subtitles.py to_ass 对齐）：
    - 位置 pos_x/pos_y = 字幕块中心相对视频画面百分比；预览 left/top 同
      百分比 + translate(-50%,-50%)，后端 ASS \an5\pos(百分比*PlayRes)。
@@ -4887,7 +4921,7 @@
     try { localStorage.setItem(LS_MANUAL, e.target.value); } catch (_) {}
   });
 
-  /* ---------- 观看界面：把双语对照内容搬入独立界面 ---------- */
+  /* ---------- 字幕预览界面：把双语对照内容搬入独立界面 ---------- */
   const watchLayout = $("mmWatchLayout");
   const videoStage = document.querySelector("#moduleVideo .video-stage");
   const subtitleSection = document.querySelector("#moduleVideo .subtitle-section");
@@ -5073,7 +5107,7 @@
   }
 
   /* ---------- 界面进出：独立全屏，body 锁滚，视频搬家保进度 ---------- */
-  let openName = null, hintTimer = null;
+  let openName = null, returnTo = null, hintTimer = null;
   function moveVideo(toExport) {
     const t = video.currentTime, wasPaused = video.paused;
     if (toExport) frame.insertBefore(video, caption);
@@ -5081,7 +5115,23 @@
     if (video.src && Math.abs(video.currentTime - t) > 0.3) video.currentTime = t;
     if (video.src && !wasPaused) video.play().catch(() => {});
   }
-  function openView(name) {
+  // 齿轮+遮罩平时在页眉，进字幕预览时搬进界面内（不然被页眉层级压住），退出搬回
+  const gearBtnEl = $("gearBtn"), dockMaskEl = $("dockMask");
+  const gearHome = gearBtnEl ? gearBtnEl.parentNode : null;
+  const maskHome = dockMaskEl ? dockMaskEl.parentNode : null;
+  function moveGear(toWatch) {
+    if (gearBtnEl) (toWatch ? watchView : gearHome).appendChild(gearBtnEl);
+    if (dockMaskEl) (toWatch ? watchView : maskHome).appendChild(dockMaskEl);
+  }
+  function closeDrawer() {
+    const d = $("controlDock"), m = $("dockMask");
+    if (d) d.classList.remove("is-open");
+    if (m) m.classList.remove("is-open");
+  }
+  function openView(name, from) {
+    closeDrawer();
+    moveGear(name === "watch");
+    if (name === "export") returnTo = from || null;
     openName = name;
     exportView.classList.toggle("is-open", name === "export");
     watchView.classList.toggle("is-open", name === "watch");
@@ -5096,8 +5146,10 @@
     }
   }
   function closeView() {
+    closeDrawer();
+    moveGear(false);
     hideBurn();
-    openName = null;
+    openName = null; returnTo = null;
     exportView.classList.remove("is-open");
     watchView.classList.remove("is-open");
     document.body.classList.remove("mm-lock");
@@ -5106,12 +5158,20 @@
     moveVideo(false);
     window.scrollTo({ top: 0 });
   }
-  $("mmEnterExportBtn").addEventListener("click", () => openView("export"));
+  // 效果预览入口在字幕预览设置里（导出视频按钮）；返回时回字幕预览
+  window.__mmOpenExport = () =>
+    openView("export", openName === "watch" ? "watch" : null);
+  function backFromExport() {
+    hideBurn();
+    if (returnTo === "watch") { returnTo = null; openView("watch"); }
+    else closeView();
+  }
   $("mmEnterWatchBtn").addEventListener("click", () => openView("watch"));
-  $("mmExportBackBtn").addEventListener("click", closeView);
+  $("mmExportBackBtn").addEventListener("click", backFromExport);
   $("mmWatchBackBtn").addEventListener("click", closeView);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && openName) closeView();
+    if (e.key !== "Escape" || !openName) return;
+    if (openName === "export") backFromExport(); else closeView();
   });
 
   /* ---------- 舞台贴合视频宽高比，尺寸只随窗口/视频变，不随面板滚 ---------- */
@@ -5191,8 +5251,6 @@
     $("mmBoxColor").value = ep.box_color;
     $("mmBoxOpacity").value = ep.box_opacity;
     $("mmBoxOpacityVal").textContent = ep.box_opacity + "%";
-    $("mmLineSpacing").value = Math.round(ep.line_spacing * 100);
-    $("mmLineSpacingVal").textContent = ep.line_spacing.toFixed(2);
     $("mmFontWeight").value = ep.font_weight;
     $("mmFontWeightVal").textContent = ep.font_weight;
     $("mmLangOpts").querySelectorAll(".mm-opt")
@@ -5229,8 +5287,6 @@
     if (v > 0) { ep.shadow = "on"; $("mmShadowToggle").checked = true; }
   });
   bindRange("mmBoxOpacity", "mmBoxOpacityVal", (v) => v + "%", (v) => { ep.box_opacity = v; });
-  bindRange("mmLineSpacing", "mmLineSpacingVal", (v) => (v / 100).toFixed(2),
-            (v) => { ep.line_spacing = v / 100; });
   [["mmFontColor", "font_color"], ["mmOutlineColor", "outline_color"],
    ["mmBoxColor", "box_color"]].forEach(([id, key]) => {
     $(id).addEventListener("input", (e) => {
@@ -5387,6 +5443,32 @@
       });
       render();
     })();
-
+</script>
+<script>
+    /* 字幕来源：听写（Chirp）/ 画面字幕（Gemini 认画面韩文字幕），记住选择 */
+    (function(){
+      var LS="miaomiao.sourceMode", mode="listen";
+      try{ var saved=localStorage.getItem(LS);
+           if(saved==="listen"||saved==="onscreen") mode=saved; }catch(_){}
+      window.__mmSourceMode=function(){ return mode; };
+      function render(){
+        document.querySelectorAll("[data-source-mode]").forEach(function(b){
+          b.classList.toggle("is-active", b.getAttribute("data-source-mode")===mode);
+        });
+        var hint=document.getElementById("sourceModeHint");
+        if(hint) hint.textContent = mode==="onscreen"
+          ? "视频自带韩文字幕时选这个，认画面出字"
+          : "听声音出字，默认";
+      }
+      document.querySelectorAll("[data-source-mode]").forEach(function(b){
+        b.addEventListener("click",function(){
+          mode=b.getAttribute("data-source-mode");
+          try{ localStorage.setItem(LS,mode); }catch(_){}
+          render();
+        });
+      });
+      render();
+    })();
+</script>
 </body>
 </html>

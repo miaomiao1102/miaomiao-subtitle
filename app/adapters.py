@@ -228,7 +228,45 @@ def _segments_from_result(text: str, words, offset: float,
     return _split_text(text, offset, offset + chunk_dur)
 
 
-def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[Segment]:
+
+# ---------------- Glossary -> speech adaptation ----------------
+
+def _glossary_phrases(glossary: str, cap: int = 300) -> list[str]:
+    """Split the UI glossary string into biasing phrases for Chirp.
+
+    UI format: "AND2BLE, 앤투블, N:DCLO ANDCLO 앤클로, 章昊 장하오
+    ZHANG HAO, ..." — keep each comma chunk (multi-word sequence hint)
+    plus its individual tokens (group/member/fandom names), deduped.
+    """
+    out: list[str] = []
+    seen: set[str] = set()
+    def add(tok: str):
+        tok = tok.strip(" \t|/·")
+        if len(tok) >= 2 and tok not in seen and len(out) < cap:
+            seen.add(tok); out.append(tok)
+    for chunk in re.split(r"[,，、;；\n]+", glossary or ""):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        if " " in chunk and len(chunk) <= 40:
+            add(chunk)
+        for tok in re.split(r"[\s|/]+", chunk):
+            add(tok)
+    return out
+
+
+def _v2_adaptation(phrases: list[str]) -> dict:
+    """Speech-to-Text V2 model adaptation (inline PhraseSet).
+
+    REST shape: config.adaptation.phraseSets[].inlinePhraseSet.phrases[]
+    each {"value": ..., "boost": ...}.
+    """
+    return {"phraseSets": [{"inlinePhraseSet": {"phrases": [
+        {"value": ph, "boost": 10} for ph in phrases]}}]}
+
+
+def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float,
+                     phrases: list[str] | None = None) -> list[Segment]:
     """One sync-recognize call for a <=50s chunk; times shifted by offset."""
     params, headers = _google_auth(config.GOOGLE_SPEECH_API_KEY)
     audio_b64 = base64.b64encode(Path(audio_path).read_bytes()).decode()
@@ -247,14 +285,20 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[S
         },
         "audio": {"content": audio_b64},
     }
+    if phrases:
+        # V1 biasing: speechContexts phrases + boost.
+        body["config"]["speechContexts"] = [
+            {"phrases": phrases, "boost": 10}]
     r = httpx.post(
         "https://speech.googleapis.com/v1/speech:recognize",
         params=params, headers=headers, json=body, timeout=180,
     )
     if r.status_code == 400:
         # Some model/language combos are rejected; retry plainer configs.
-        for drop in (("useEnhanced",), ("useEnhanced", "model"),
-                     ("useEnhanced", "model", "alternativeLanguageCodes")):
+        for drop in (("speechContexts",), ("useEnhanced",),
+                     ("useEnhanced", "model"),
+                     ("useEnhanced", "model", "alternativeLanguageCodes",
+                      "speechContexts")):
             cfg = {k: v for k, v in body["config"].items() if k not in drop}
             r = httpx.post(
                 "https://speech.googleapis.com/v1/speech:recognize",
@@ -279,7 +323,8 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[S
     return segs
 
 
-def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float) -> list[Segment]:
+def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float,
+                        phrases: list[str] | None = None) -> list[Segment]:
     """Speech-to-Text V2 (Chirp), much better with noisy background audio."""
     params, headers = _google_auth(config.GOOGLE_SPEECH_API_KEY)
     audio_b64 = base64.b64encode(Path(audio_path).read_bytes()).decode()
@@ -300,6 +345,9 @@ def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float) -> lis
         },
         "content": audio_b64,
     }
+    if phrases:
+        # Feed group/member/fandom names so e.g. 하오 is not heard as 하와.
+        body["config"]["adaptation"] = _v2_adaptation(phrases)
     r = httpx.post(url, params=params, headers=headers, json=body, timeout=180)
     if r.status_code >= 400:
         raise RuntimeError(f"Google Speech V2 {r.status_code}: {r.text[:300]}")
@@ -320,17 +368,28 @@ def _recognize_chunk_v2(audio_path: str, offset: float, chunk_dur: float) -> lis
     return segs
 
 
-def _recognize_chunk_any(audio_path: str, offset: float, chunk_dur: float) -> list[Segment]:
+def _recognize_chunk_any(audio_path: str, offset: float, chunk_dur: float,
+                         phrases: list[str] | None = None) -> list[Segment]:
     try:
-        segs = _recognize_chunk_v2(audio_path, offset, chunk_dur)
+        segs = _recognize_chunk_v2(audio_path, offset, chunk_dur, phrases)
         if segs:
             return segs
     except Exception:
         pass
-    return _recognize_chunk(audio_path, offset, chunk_dur)
+    if phrases:
+        # Adaptation rejected/empty for this model+language: retry plain
+        # Chirp before falling back to V1, so biasing never makes it worse.
+        try:
+            segs = _recognize_chunk_v2(audio_path, offset, chunk_dur)
+            if segs:
+                return segs
+        except Exception:
+            pass
+    return _recognize_chunk(audio_path, offset, chunk_dur, phrases)
 
 
-def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
+def transcribe_google(audio_path: str, duration: float,
+                      glossary: str = "") -> list[Segment]:
     """Google Cloud Speech-to-Text, chunked for long audio.
 
     Sync recognize caps at ~1 minute, so audio is sliced into 50s chunks
@@ -338,9 +397,11 @@ def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
     onto the original timeline. Auth: GOOGLE_SPEECH_API_KEY env, else the
     VM service-account token from the metadata server.
     """
+    phrases = _glossary_phrases(glossary)
     chunk_sec = 50.0
     if duration <= chunk_sec:
-        return _merge_tiny(_recognize_chunk_any(audio_path, 0.0, duration))
+        return _merge_tiny(_recognize_chunk_any(
+            audio_path, 0.0, duration, phrases))
     segs: list[Segment] = []
     with tempfile.TemporaryDirectory(prefix="stt-chunks-") as tmp:
         offset = 0.0
@@ -356,7 +417,8 @@ def transcribe_google(audio_path: str, duration: float) -> list[Segment]:
             if out.returncode != 0:
                 raise RuntimeError(f"ffmpeg chunk failed: {out.stderr[-300:]}")
             segs.extend(_recognize_chunk_any(
-                chunk_path, offset, min(chunk_sec, duration - offset)))
+                chunk_path, offset, min(chunk_sec, duration - offset),
+                phrases))
             offset += chunk_sec
             idx += 1
     segs.sort(key=lambda s: s.start)
@@ -381,13 +443,151 @@ def transcribe_whisper(audio_path: str, duration: float) -> list[Segment]:
     return [Segment(s["start"], s["end"], s["text"].strip()) for s in data["segments"]]
 
 
-def transcribe(audio_path: str, duration: float) -> list[Segment]:
+def transcribe(audio_path: str, duration: float,
+               glossary: str = "") -> list[Segment]:
     provider = config.TRANSCRIBE_PROVIDER
     if provider == "google":
-        return transcribe_google(audio_path, duration)
+        return transcribe_google(audio_path, duration, glossary)
     if provider == "whisper":
         return transcribe_whisper(audio_path, duration)
     return transcribe_mock(audio_path, duration)
+
+
+# ---------------- On-screen captions source (画面字幕) ----------------
+
+def _extract_caption_frames(src: str, tmp: str) -> list[tuple[float, Path]]:
+    """~1fps frames, scene-change deduped, with their timestamps.
+
+    fps=1 first (one candidate per second), then keep only frames whose
+    scene score vs the previous frame passes the threshold, so a static
+    caption held for 5s is sent to the vision model once. Timestamps
+    come from the showinfo filter (pts_time per kept frame).
+    """
+    pattern = str(Path(tmp) / "f-%05d.jpg")
+    vf = ("fps=1,scale=768:-2,"
+          "select='eq(n\\,0)+gt(scene\\,0.06)',showinfo")
+    out = subprocess.run(
+        ["ffmpeg", "-y", "-v", "info", "-i", src, "-vf", vf,
+         "-fps_mode", "vfr", "-q:v", "5", pattern],
+        capture_output=True, text=True, timeout=900)
+    files = sorted(Path(tmp).glob("f-*.jpg"))
+    times = [float(m) for m in
+             re.findall(r"pts_time:([0-9]+(?:\.[0-9]+)?)", out.stderr)]
+    if not files:
+        raise RuntimeError(
+            f"抽帧失败：{out.stderr[-300:] if out.stderr else 'no frames'}")
+    if len(times) < len(files):
+        times += [float(i) for i in range(len(times), len(files))]
+    frames = list(zip(times, files))
+    cap = 720  # bound vision requests on very long / busy videos
+    if len(frames) > cap:
+        step = len(frames) / cap
+        frames = [frames[int(i * step)] for i in range(cap)]
+    return frames
+
+
+def _vision_batch(frames: list[tuple[float, Path]], glossary: str,
+                  model: str, api_key: str) -> list[dict]:
+    """One Gemini vision call over a batch of timestamped frames."""
+    prompt = (
+        "下面是视频每秒抽的画面帧，每帧前标了时间 t=秒。视频本身带韩文字幕，"
+        "请只认画面里的字幕行（底部/顶部字幕条里的韩语台词），忽略招牌、"
+        "水印、界面按钮和纯人名标签。同一句字幕在多帧出现时合并成一条："
+        "start=首次出现帧的时间，end=最后出现帧的时间+1。字幕原文照抄韩语，"
+        "不要翻译、不要改写、不要补没出现的字。")
+    if glossary.strip():
+        prompt += ("词表（团名/成员名/粉丝名，拼写按词表纠正）："
+                   + glossary.strip()[:2000])
+    prompt += ('只返回 JSON 数组，不要其他文字，格式：'
+               '[{"start": 秒, "end": 秒, "ko": "韩文字幕"}]；'
+               "这批帧里没有字幕就返回 []。")
+    parts: list[dict] = [{"text": prompt}]
+    for t, path in frames:
+        parts.append({"text": f"t={t:.0f}s"})
+        parts.append({"inlineData": {
+            "mimeType": "image/jpeg",
+            "data": base64.b64encode(path.read_bytes()).decode()}})
+    r = httpx.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{model}:generateContent",
+        headers={"x-goog-api-key": api_key},
+        json={"contents": [{"parts": parts}],
+              "generationConfig": {"temperature": 0.1,
+                                   "responseMimeType": "application/json"}},
+        timeout=180)
+    r.raise_for_status()
+    text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip(),
+                  flags=re.M).strip()
+    rows = json.loads(text)
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        ko = str(row.get("ko", "")).strip()
+        if not ko:
+            continue
+        start = float(row.get("start", 0) or 0)
+        end = float(row.get("end", start + 2) or start + 2)
+        out.append({"start": start, "end": max(end, start + 0.8), "ko": ko})
+    return out
+
+
+def _merge_caption_rows(rows: list[dict], duration: float) -> list[Segment]:
+    rows.sort(key=lambda r: (r["start"], r["end"]))
+    segs: list[Segment] = []
+    for row in rows:
+        start = min(max(0.0, row["start"]), duration)
+        end = min(max(row["end"], start + 0.8), duration + 1.0)
+        norm = re.sub(r"\s+", "", row["ko"])
+        if segs and re.sub(r"\s+", "", segs[-1].ko) == norm \
+                and start - segs[-1].end <= 2.5:
+            segs[-1].end = max(segs[-1].end, end)
+            continue
+        if segs and start < segs[-1].end:
+            segs[-1].end = max(segs[-1].start + 0.4, start)
+        segs.append(Segment(round(start, 2), round(end, 2), row["ko"]))
+    return [s for s in segs if s.end > s.start]
+
+
+def transcribe_onscreen(src: str, duration: float,
+                        glossary: str = "") -> list[Segment]:
+    """Segments from the video's own burned-in Korean captions.
+
+    Extract ~1fps deduped frames -> Gemini vision reads caption lines
+    with timestamps -> same Segment shape as listen mode; translation
+    afterwards goes through the normal pipeline in main._process.
+    """
+    if config.TRANSCRIBE_PROVIDER == "mock":
+        return transcribe_mock(src, duration)
+    keys = [k for k in (config.GEMINI_API_KEY, config.GEMINI_API_KEY_2) if k]
+    if not keys:
+        raise RuntimeError(
+            "画面字幕需要 Gemini 密钥，后端还没开通，请先切回「听写」")
+    attempts = [(config.GEMINI_MODEL, keys[0]),
+                (config.GEMINI_FALLBACK_MODEL, keys[0])]
+    if len(keys) > 1:
+        attempts.append((config.GEMINI_MODEL, keys[1]))
+    with tempfile.TemporaryDirectory(prefix="onscreen-frames-") as tmp:
+        frames = _extract_caption_frames(src, tmp)
+        rows: list[dict] = []
+        batch = 24  # ~24s of captions per vision request
+        for i in range(0, len(frames), batch):
+            chunk = frames[i:i + batch]
+            last_err = None
+            for model, key in attempts:
+                try:
+                    rows.extend(_vision_batch(chunk, glossary, model, key))
+                    last_err = None
+                    break
+                except Exception as e:  # noqa: BLE001 - quota/model/key retry
+                    last_err = e
+            if last_err is not None:
+                raise RuntimeError(f"画面字幕识别失败：{last_err}")
+    segs = _merge_caption_rows(rows, duration)
+    if not segs:
+        raise RuntimeError(
+            "没认出画面字幕：这个视频可能没有自带韩文字幕，"
+            "请切回「听写」再试")
+    return segs
 
 
 # ---------------- Translation ----------------

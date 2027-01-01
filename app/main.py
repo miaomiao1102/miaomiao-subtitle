@@ -125,15 +125,25 @@ def _process(job_id: str, src: Path):
             raise RuntimeError(
                 f"video too long: {duration:.0f}s > limit {config.MAX_DURATION_SEC}s")
         _set_job(job_id, duration_sec=round(duration, 2), progress=25, stage="extract_audio")
-        audio = config.OUTPUT_DIR / f"{job_id}.wav"
-        _extract_audio(src, audio)
-
-        _set_job(job_id, progress=45, stage="transcribe",
-                 transcribe_provider=config.TRANSCRIBE_PROVIDER)
-        segs = adapters.transcribe(str(audio), duration)
+        glossary = _jobs.get(job_id, {}).get("glossary", "")
+        source_mode = _jobs.get(job_id, {}).get("source_mode", "listen")
+        if source_mode == "onscreen":
+            # 画面字幕: Gemini vision reads burned-in captions, no audio.
+            _set_job(job_id, progress=45, stage="transcribe",
+                     transcribe_provider="gemini-vision",
+                     source_mode_effective="onscreen")
+            segs = adapters.transcribe_onscreen(str(src), duration, glossary)
+        else:
+            audio = config.OUTPUT_DIR / f"{job_id}.wav"
+            _extract_audio(src, audio)
+            _set_job(job_id, progress=45, stage="transcribe",
+                     transcribe_provider=config.TRANSCRIBE_PROVIDER,
+                     source_mode_effective="listen")
+            # Glossary feeds Chirp adaptation too (names/fandom), not
+            # only the translation prompt.
+            segs = adapters.transcribe(str(audio), duration, glossary)
 
         mode = _jobs.get(job_id, {}).get("translate_mode", "mt")
-        glossary = _jobs.get(job_id, {}).get("glossary", "")
         ai_provider = adapters.resolve_ai_provider(
             _jobs.get(job_id, {}).get("ai_provider", "gemini"))
         if mode == "ai" and ai_provider:
@@ -183,6 +193,9 @@ def health():
             config.REFINE_PROVIDER) or "off",
         "ai_translate_available": adapters.refine_enabled(),
         "ai_providers": adapters.ai_providers(),
+        "source_modes": ["listen", "onscreen"],
+        "onscreen_available": bool(config.GEMINI_API_KEY
+                                   or config.GEMINI_API_KEY_2),
         "mock_mode": config.TRANSCRIBE_PROVIDER == "mock"
         or config.TRANSLATE_PROVIDER == "mock",
         "max_upload_mb": config.MAX_UPLOAD_MB,
@@ -199,6 +212,7 @@ async def create_job(file: UploadFile = File(...),
                      glossary: str | None = Form(None),
                      translate_mode: str | None = Form(None),
                      ai_provider: str | None = Form(None),
+                     source_mode: str | None = Form(None),
                      invite_code: str | None = Form(None),
                      x_invite_code: str | None = Header(None)):
     _check_invite(x_invite_code, invite_code)
@@ -230,6 +244,7 @@ async def create_job(file: UploadFile = File(...),
             "glossary": (glossary or "")[:4000],
             "translate_mode": "ai" if translate_mode == "ai" else "mt",
             "ai_provider": ai_provider if ai_provider in ("gemini", "qwen") else "gemini",
+            "source_mode": source_mode if source_mode in ("listen", "onscreen") else "listen",
         }
         _save_jobs()
     threading.Thread(target=_process, args=(job_id, src), daemon=True).start()
