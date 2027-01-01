@@ -266,10 +266,10 @@ def get_onscreen(job_id: str):
 
 class ExportRequest(BaseModel):
     lang: str = "bilingual"          # bilingual | zh | ko
-    font_size: str | int | float = 100  # percent 60-200, or small|medium|large
+    font_size: str | int | float = 100  # percent 30-200, or small|medium|large
     position: str = "bottom"         # bottom | top
     aspect: str = "original"         # original | vertical | horizontal
-    style: str = "outline"         # white_box|black_box|pink_box|cyan_glass|outline|yellow_text
+    style: str = "thin_outline"    # thin_outline|soft_shadow|black_bar|pink_white|yellow_black|plain_white (+legacy)
     font: str = "sans"               # sans (Noto Sans CJK) | serif (Noto Serif CJK)
     weight: str = "bold"             # normal | bold | extrabold
     segments: list | None = None     # optional hand-edited segments from UI
@@ -287,6 +287,8 @@ class ExportRequest(BaseModel):
     outline_color: str | None = None     # #RRGGBB
     outline_width: float | None = None   # 0-6
     shadow: str | None = None            # on | off
+    shadow_strength: float | None = None  # 0-10
+    line_spacing: float | None = None     # 0.8-2.0
     # Export-mode live preview (WYSIWYG): subtitle centre percent of
     # frame + font size as fraction of frame height.
     pos_x: float | None = None           # 0-100
@@ -394,25 +396,29 @@ def export_video(job_id: str, req: ExportRequest,
                            ("position", {"bottom", "top"}),
                            ("aspect", {"original", "vertical", "horizontal"}),
                            ("style", {"white_box", "black_box", "pink_box",
-                                      "cyan_glass", "outline", "yellow_text"}),
+                                      "cyan_glass", "outline", "yellow_text",
+                                      "thin_outline", "soft_shadow", "black_bar",
+                                      "pink_white", "yellow_black",
+                                      "plain_white"}),
                            ("font", {"sans", "serif"}),
                            ("weight", {"normal", "bold", "extrabold"})):
         if getattr(req, field) not in allowed:
             raise HTTPException(400, f"invalid {field}: {getattr(req, field)}")
     for field, lo, hi in (("pos_x", 0, 100), ("pos_y", 0, 100),
-                          ("font_ratio", 0.02, 0.12)):
+                          ("font_ratio", 0.01, 0.12)):
         v = getattr(req, field)
         if v is not None and not lo <= v <= hi:
             raise HTTPException(400, f"invalid {field}: {v} ({lo}-{hi})")
     fs = req.font_size
     if isinstance(fs, (int, float)):
-        if not 60 <= fs <= 200:
-            raise HTTPException(400, f"invalid font_size percent: {fs} (60-200)")
+        if not 30 <= fs <= 200:
+            raise HTTPException(400, f"invalid font_size percent: {fs} (30-200)")
     elif fs not in {"small", "medium", "large"} and not str(fs).isdigit():
         raise HTTPException(400, f"invalid font_size: {fs}")
     flat = {k: getattr(req, k) for k in
             ("box", "box_color", "box_opacity", "box_radius", "font_color",
-             "outline", "outline_color", "outline_width", "shadow")
+             "outline", "outline_color", "outline_width", "shadow",
+             "shadow_strength", "line_spacing")
             if getattr(req, k) is not None}
     if flat or req.custom:
         try:

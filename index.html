@@ -2466,56 +2466,88 @@
     #moduleVideo.is-playing-layout .control-dock .dock-row{display:flex!important;flex-wrap:wrap;gap:8px;margin-bottom:10px}
     #moduleVideo.is-playing-layout .control-dock .dock-row:last-child{margin-bottom:0}
 
-    /* ===== 导出模式 / 观看模式双模式（2027-01-02） ===== */
-    .mode-switch{display:flex;gap:6px;background:#fdf0f5;border-radius:999px;padding:5px;box-shadow:0 2px 10px rgba(239,127,168,.14);flex:none}
-    .mode-btn{flex:1;border:none;background:transparent;border-radius:999px;padding:10px 8px;font-size:14.5px;font-weight:600;color:#c05a84;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s}
-    .mode-btn.is-active{background:#ef7fa8;color:#fff;box-shadow:0 4px 14px rgba(239,127,168,.45)}
-    #moduleVideo.mode-export .video-stage,#moduleVideo.mode-export .subtitle-section{display:none!important}
-    #moduleVideo.mode-watch .export-mode{display:none!important}
-    .export-mode{display:flex;flex-direction:column;gap:10px;height:min(80dvh,860px);min-height:520px}
-    #moduleVideo.is-playing-layout .export-mode{flex:1 1 auto;min-height:0;height:auto}
-    #moduleVideo.is-playing-layout.mode-export{display:flex;flex-direction:column}
-    .export-stage-wrap{flex:7 1 0;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
-    .export-stage{position:relative;flex:1 1 auto;min-height:0;background:#14161c;border-radius:20px;overflow:hidden;box-shadow:0 8px 28px rgba(30,35,45,.16)}
-    .export-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-    .export-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:rgba(255,255,255,.75);font-size:14px;text-align:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,#2a2f3a 0%,#14161c 75%)}
-    .export-placeholder .ep-big{font-size:34px}
-    .export-caption{position:absolute;left:50%;top:86%;transform:translate(-50%,-50%);width:max-content;max-width:92%;text-align:center;font-weight:700;line-height:1.35;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:.16em .55em;border-radius:10px;z-index:3;will-change:left,top}
-    .export-caption:active{cursor:grabbing}
-    .export-caption .ec-ko{font-size:.75em;font-weight:600;opacity:.92}
-    .export-drag-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.88);color:#c05a84;font-size:11.5px;font-weight:600;padding:4px 12px;border-radius:999px;pointer-events:none;z-index:4;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-    .export-controls{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:8px 12px;box-shadow:0 2px 10px rgba(30,35,45,.06);flex:none}
-    .export-controls button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;padding:8px 16px;cursor:pointer;font-size:13.5px;flex:none}
-    .export-controls input[type=range]{flex:1;accent-color:#ef7fa8;min-width:0}
-    .export-controls .ec-time{font-size:12px;color:#8c94a3;flex:none;font-variant-numeric:tabular-nums}
-    .export-params{flex:3 1 0;min-height:0;overflow-y:auto;background:#fff;border-radius:20px;padding:14px 16px calc(14px + var(--safe-bottom,0px));box-shadow:0 2px 10px rgba(30,35,45,.06);display:flex;flex-direction:column;gap:12px}
-    .ep-group-label{font-size:12px;font-weight:700;color:#c05a84;letter-spacing:.05em;margin-bottom:7px}
-    .ep-opts{display:flex;gap:6px;flex-wrap:wrap}
-    .ep-opt{border:none;background:#fdf0f5;color:#8a4a66;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 5px rgba(239,127,168,.12)}
-    .ep-opt.is-active{background:#ef7fa8;color:#fff;box-shadow:0 3px 10px rgba(239,127,168,.4)}
-    .ep-row{display:flex;align-items:center;gap:10px;font-size:13px;color:#3c424c}
-    .ep-row .ep-name{flex:none;width:64px;font-weight:600}
-    .ep-row input[type=range]{flex:1;accent-color:#ef7fa8;min-width:0}
-    .ep-row input[type=color]{width:38px;height:30px;border:none;border-radius:9px;background:#fdf0f5;padding:2px;cursor:pointer;flex:none}
-    .ep-row .ep-val{flex:none;width:44px;text-align:right;color:#8c94a3;font-size:12px;font-variant-numeric:tabular-nums}
-    .ep-switch{position:relative;width:44px;height:25px;flex:none}
-    .ep-switch input{opacity:0;width:0;height:0}
-    .ep-switch .ep-track{position:absolute;inset:0;background:#f3d7e3;border-radius:999px;transition:background .18s;cursor:pointer}
-    .ep-switch .ep-track::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .18s}
-    .ep-switch input:checked + .ep-track{background:#ef7fa8}
-    .ep-switch input:checked + .ep-track::after{transform:translateX(19px)}
-    .ep-pos-row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#8c94a3}
-    .ep-pos-row button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;padding:6px 14px;cursor:pointer;font-size:12.5px}
-    .ep-export-btn{border:none;background:#ef7fa8;color:#fff;font-size:16px;font-weight:700;border-radius:999px;padding:15px;cursor:pointer;box-shadow:0 6px 20px rgba(239,127,168,.45);flex:none;margin-top:auto}
-    .ep-export-btn:active{background:#e56a9a}
-    .ep-export-btn:disabled{opacity:.55}
-    .ep-status{font-size:12.5px;color:#8c94a3;text-align:center;min-height:16px}
-    .ep-download-btn{border:none;background:#fdf0f5;color:#c05a84;font-size:15px;font-weight:700;border-radius:999px;padding:13px;cursor:pointer;flex:none}
+    /* ===== 导出/观看独立界面（2027-01-02 完全重改） ===== */
+    body.mm-lock{overflow:hidden!important}
+    .mm-entry{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .mm-entry-btn{border:none;border-radius:20px;padding:18px 10px 15px;cursor:pointer;text-align:center;box-shadow:0 4px 16px rgba(239,127,168,.20)}
+    .mm-entry-btn .mm-entry-title{display:block;font-size:17px;font-weight:700}
+    .mm-entry-btn .mm-entry-sub{display:block;margin-top:4px;font-size:11.5px;font-weight:500;opacity:.82}
+    .mm-entry-export{background:#ef7fa8;color:#fff}
+    .mm-entry-export:active{background:#e56a9a}
+    .mm-entry-watch{background:#fff;color:#c05a84;box-shadow:0 4px 16px rgba(239,127,168,.16)}
+    .mm-entry-watch:active{background:#fdf0f5}
+    .mm-view{position:fixed;inset:0;height:100dvh;z-index:90;background:#fff7fa;display:none}
+    .mm-view.is-open{display:flex;flex-direction:column}
+    .mm-back{position:absolute;top:calc(10px + var(--safe-top,0px));left:12px;z-index:8;width:38px;height:38px;border-radius:50%;border:none;background:#fff;color:#d96b95;font-size:24px;line-height:1;font-weight:600;box-shadow:0 3px 12px rgba(239,127,168,.28),0 1px 4px rgba(30,35,45,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 2px 3px 0}
+    /* 导出界面：舞台锁死，body 不滚，只有参数面板内部滚 */
+    .mm-export-layout{flex:1 1 auto;min-height:0;display:grid;grid-template-rows:minmax(0,7fr) minmax(0,3fr)}
+    .mm-stage-area{position:relative;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff7fa,#fdf0f5);overflow:hidden;padding:10px;box-sizing:border-box}
+    .mm-frame{position:relative;flex:none;background:#22262e;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(30,35,45,.20)}
+    .mm-frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
+    .mm-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:rgba(255,255,255,.78);font-size:14px;text-align:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,#333a47 0%,#1d2129 78%)}
+    .mm-placeholder .mm-ph-big{font-size:36px}
+    .mm-caption{position:absolute;left:50%;top:86%;transform:translate(-50%,-50%);width:max-content;max-width:94%;text-align:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:.14em .5em;border-radius:10px;z-index:3;will-change:left,top}
+    .mm-caption:active{cursor:grabbing}
+    .mm-caption .mm-ko{font-size:.75em;opacity:.94}
+    .mm-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);color:#c05a84;font-size:11.5px;font-weight:600;padding:5px 13px;border-radius:999px;pointer-events:none;z-index:4;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.16);opacity:0;transition:opacity .35s}
+    .mm-hint.is-show{opacity:1}
+    .mm-play-fab{position:absolute;right:10px;bottom:10px;z-index:4;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.88);color:#c05a84;font-size:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;padding:0}
+    .mm-params{min-height:0;min-width:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(239,127,168,.14);display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden}
+    .mm-params-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 16px 10px;display:flex;flex-direction:column;gap:13px}
+    .mm-params-foot{flex:none;padding:8px 16px calc(12px + var(--safe-bottom,0px));display:flex;flex-direction:column;gap:8px;background:#fff;box-shadow:0 -4px 14px rgba(239,127,168,.12)}
+    .mm-progress{display:flex;align-items:center;gap:9px;flex:none}
+    .mm-progress button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;width:34px;height:30px;cursor:pointer;font-size:12px;flex:none;padding:0}
+    .mm-progress input[type=range]{flex:1;accent-color:#ef7fa8;min-width:0;height:22px}
+    .mm-progress .mm-time{font-size:11.5px;color:#8c94a3;flex:none;font-variant-numeric:tabular-nums}
+    .mm-group-label{font-size:12px;font-weight:700;color:#c05a84;letter-spacing:.05em;margin-bottom:7px}
+    .mm-opts{display:flex;gap:6px;flex-wrap:wrap}
+    .mm-opt{border:none;background:#fdf0f5;color:#8a4a66;border-radius:999px;padding:8px 15px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 5px rgba(239,127,168,.12)}
+    .mm-opt.is-active{background:#ef7fa8;color:#fff;box-shadow:0 3px 10px rgba(239,127,168,.4)}
+    .mm-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .mm-preset{border:none;background:#2b2f38;border-radius:14px;padding:12px 4px 9px;cursor:pointer;text-align:center;box-shadow:0 2px 8px rgba(30,35,45,.14)}
+    .mm-preset .mm-preset-sample{display:block;font-size:16px;line-height:1.3;padding:2px 4px;border-radius:7px;width:max-content;max-width:100%;margin:0 auto;box-sizing:border-box}
+    .mm-preset .mm-preset-name{display:block;margin-top:7px;font-size:11px;font-weight:600;color:#f3c9da}
+    .mm-preset.is-active{box-shadow:0 0 0 2.5px #ef7fa8,0 4px 14px rgba(239,127,168,.45)}
+    .mm-row{display:flex;align-items:center;gap:10px;font-size:13px;color:#3c424c}
+    .mm-row .mm-name{flex:none;width:66px;font-weight:600}
+    .mm-row input[type=range]{flex:1;accent-color:#ef7fa8;min-width:0}
+    .mm-row input[type=color]{width:38px;height:30px;border:none;border-radius:9px;background:#fdf0f5;padding:2px;cursor:pointer;flex:none}
+    .mm-row .mm-val{flex:none;width:46px;text-align:right;color:#8c94a3;font-size:12px;font-variant-numeric:tabular-nums}
+    .mm-switch{position:relative;width:44px;height:25px;flex:none;display:inline-block}
+    .mm-switch input{opacity:0;width:0;height:0}
+    .mm-switch .mm-track{position:absolute;inset:0;background:#f3d7e3;border-radius:999px;transition:background .18s;cursor:pointer}
+    .mm-switch .mm-track::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .18s}
+    .mm-switch input:checked + .mm-track{background:#ef7fa8}
+    .mm-switch input:checked + .mm-track::after{transform:translateX(19px)}
+    .mm-pos-row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#8c94a3}
+    .mm-pos-row button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;padding:6px 14px;cursor:pointer;font-size:12.5px}
+    .mm-status{font-size:12.5px;color:#8c94a3;text-align:center;min-height:16px}
+    .mm-export-btn{border:none;background:#ef7fa8;color:#fff;font-size:16px;font-weight:700;border-radius:999px;padding:15px;cursor:pointer;box-shadow:0 6px 20px rgba(239,127,168,.45);flex:none}
+    .mm-export-btn:active{background:#e56a9a}
+    .mm-download-btn{border:none;background:#fdf0f5;color:#c05a84;font-size:15px;font-weight:700;border-radius:999px;padding:13px;cursor:pointer;flex:none}
     @media (orientation:landscape){
-      .export-mode{flex-direction:row;height:calc(100dvh - 210px);min-height:340px}
-      #moduleVideo.is-playing-layout .export-mode{height:auto}
-      .export-stage-wrap{flex:7 1 0}
-      .export-params{flex:3 1 0;min-width:230px}
+      .mm-export-layout{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
+      .mm-params{border-radius:22px 0 0 22px;box-shadow:-6px 0 24px rgba(239,127,168,.14)}
+      .mm-presets{grid-template-columns:repeat(2,1fr)}
+    }
+    /* 观看界面：双语对照搬入独立界面，布局锁死省空间 */
+    .mm-watch-layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+    .mm-watch-layout .video-stage{display:flex;flex-direction:column;gap:8px;flex:none;padding:54px 12px 4px;border:none!important;box-shadow:none!important;background:transparent}
+    .mm-watch-layout .player-sticky{position:static!important;top:auto!important;padding:0;margin:0}
+    .mm-watch-layout .player-frame{--player-max-h:36dvh;position:relative;flex:none;overflow:hidden}
+    .mm-watch-layout .live-caption-stack{position:relative;flex:none;padding:8px 14px!important}
+    .mm-watch-layout .control-dock{position:static!important;transform:none!important;flex:none;margin:0;padding:8px 10px;border-radius:16px;box-shadow:0 2px 10px rgba(30,35,45,.06)}
+    .mm-watch-layout .control-dock .dock-toggle{display:none!important}
+    .mm-watch-layout .control-dock .dock-row{display:flex!important;flex-wrap:wrap;gap:7px;margin-bottom:7px}
+    .mm-watch-layout .control-dock .dock-row:last-child{margin-bottom:0}
+    .mm-watch-layout .subtitle-section{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin:6px 12px calc(10px + var(--safe-bottom,0px))}
+    .mm-watch-layout .subtitle-list-wrap{flex:1 1 auto;min-height:0;display:flex}
+    .mm-watch-layout .subtitle-list{flex:1 1 auto;height:100%;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+    @media (orientation:landscape){
+      .mm-watch-layout{flex-direction:row}
+      .mm-watch-layout .video-stage{flex:0 0 54%;min-width:0;overflow-y:auto;overscroll-behavior:contain}
+      .mm-watch-layout .player-frame{--player-max-h:calc(100dvh - 190px)}
+      .mm-watch-layout .subtitle-section{flex:1 1 auto;min-width:0;margin:54px 12px calc(10px + var(--safe-bottom,0px)) 0}
     }
   </style>
 </head>
@@ -2570,75 +2602,17 @@
         </div>
       </section>
 
-      <!-- 导出模式 / 观看模式双模式切换 -->
-      <div class="mode-switch" role="tablist" aria-label="模式切换">
-        <button id="modeExportBtn" type="button" class="mode-btn is-active" role="tab" aria-selected="true">🎬 导出模式</button>
-        <button id="modeWatchBtn" type="button" class="mode-btn" role="tab" aria-selected="false">📖 观看模式</button>
+      <!-- 导出 / 观看：两个大按钮进入各自独立界面 -->
+      <div class="mm-entry">
+        <button id="mmEnterExportBtn" type="button" class="mm-entry-btn mm-entry-export">
+          <span class="mm-entry-title">🎬 导出模式</span>
+          <span class="mm-entry-sub">调样式拖位置，导出字幕视频</span>
+        </button>
+        <button id="mmEnterWatchBtn" type="button" class="mm-entry-btn mm-entry-watch">
+          <span class="mm-entry-title">📖 观看模式</span>
+          <span class="mm-entry-sub">双语对照看，学韩语</span>
+        </button>
       </div>
-
-      <!-- 导出模式：真视频实时预览 + 参数面板（竖屏下30% / 横屏右30%） -->
-      <section id="exportMode" class="export-mode" aria-label="导出模式">
-        <div class="export-stage-wrap">
-          <div id="exportStage" class="export-stage">
-            <div id="exportPlaceholder" class="export-placeholder">
-              <div class="ep-big">🎬</div>
-              <div>上传视频、开始出字后<br>在这里实时预览字幕效果</div>
-            </div>
-            <div class="export-drag-hint">按住字幕可拖动位置</div>
-            <div id="exportCaption" class="export-caption">
-              <div class="ec-zh">大家好，谢谢你们今天也来。</div>
-              <div class="ec-ko">안녕하세요, 오늘도 와줘서 고마워요.</div>
-            </div>
-          </div>
-          <div class="export-controls">
-            <button id="epPlayBtn" type="button">▶ 播放</button>
-            <input id="epScrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度" />
-            <span id="epTimeLabel" class="ec-time">00:00 / 00:00</span>
-          </div>
-        </div>
-        <aside class="export-params" aria-label="导出参数">
-          <div>
-            <div class="ep-group-label">字幕语言</div>
-            <div class="ep-opts" id="epLangOpts">
-              <button type="button" class="ep-opt" data-lang="zh">中文</button>
-              <button type="button" class="ep-opt is-active" data-lang="bilingual">双语</button>
-              <button type="button" class="ep-opt" data-lang="ko">原文</button>
-            </div>
-          </div>
-          <div>
-            <div class="ep-group-label">预设样式</div>
-            <div class="ep-opts" id="epPresetOpts">
-              <button type="button" class="ep-opt is-active" data-preset="outline">描边字</button>
-              <button type="button" class="ep-opt" data-preset="white_box">白底黑字</button>
-              <button type="button" class="ep-opt" data-preset="black_box">黑底白字</button>
-              <button type="button" class="ep-opt" data-preset="pink_box">粉底深粉字</button>
-              <button type="button" class="ep-opt" data-preset="yellow_text">黄字描边</button>
-              <button type="button" class="ep-opt" data-preset="cyan_glass">青蓝玻璃</button>
-            </div>
-          </div>
-          <div class="ep-row"><span class="ep-name">字号</span>
-            <input id="epFontSize" type="range" min="60" max="200" step="5" value="100" aria-label="字号" />
-            <span class="ep-val" id="epFontSizeVal">100%</span></div>
-          <div class="ep-row"><span class="ep-name">文字颜色</span>
-            <input id="epFontColor" type="color" value="#ffffff" aria-label="文字颜色" />
-            <span class="ep-name" style="width:auto">描边颜色</span>
-            <input id="epOutlineColor" type="color" value="#000000" aria-label="描边颜色" /></div>
-          <div class="ep-row"><span class="ep-name">描边粗细</span>
-            <input id="epOutlineWidth" type="range" min="0" max="6" step="0.5" value="3" aria-label="描边粗细" />
-            <span class="ep-val" id="epOutlineWidthVal">3</span></div>
-          <div class="ep-row"><span class="ep-name">背景底条</span>
-            <label class="ep-switch"><input id="epBoxToggle" type="checkbox" /><span class="ep-track"></span></label>
-            <input id="epBoxColor" type="color" value="#000000" aria-label="底条颜色" /></div>
-          <div class="ep-row"><span class="ep-name">底条透明度</span>
-            <input id="epBoxOpacity" type="range" min="0" max="100" step="5" value="60" aria-label="底条不透明度" />
-            <span class="ep-val" id="epBoxOpacityVal">60%</span></div>
-          <div class="ep-pos-row"><span id="epPosLabel">字幕位置：横 50% · 纵 86%</span>
-            <button id="epPosResetBtn" type="button">回到底部居中</button></div>
-          <div class="ep-status" id="epStatus"></div>
-          <button id="epExportBtn" type="button" class="ep-export-btn">🎬 导出字幕视频</button>
-          <button id="epDownloadBtn" type="button" class="ep-download-btn is-hidden">⬇ 下载导出的视频</button>
-        </aside>
-      </section>
 
       <!-- 4 步处理进度卡 -->
       <section id="processCard" class="card progress-card is-hidden">
@@ -2872,6 +2846,97 @@
   </div>
 
 
+  <!-- 导出界面（独立全屏）：画面只留视频+字幕，参数在下方/右方 30% -->
+  <section id="mmExportView" class="mm-view" aria-label="导出模式">
+    <button id="mmExportBackBtn" type="button" class="mm-back" aria-label="返回">‹</button>
+    <div class="mm-export-layout">
+      <div id="mmStageArea" class="mm-stage-area">
+        <div id="mmFrame" class="mm-frame">
+          <div id="mmPlaceholder" class="mm-placeholder">
+            <div class="mm-ph-big">🎬</div>
+            <div>上传视频、开始出字后<br>在这里实时预览字幕效果</div>
+          </div>
+          <div id="mmCaption" class="mm-caption">
+            <div class="mm-zh">大家好，谢谢你们今天也来。</div>
+            <div class="mm-ko">안녕하세요, 오늘도 와줘서 고마워요.</div>
+          </div>
+          <div id="mmHint" class="mm-hint">按住字幕可拖动位置 · 点视频播放/暂停</div>
+          <button id="mmPlayFab" type="button" class="mm-play-fab" aria-label="播放或暂停">▶</button>
+        </div>
+      </div>
+      <aside class="mm-params" aria-label="导出参数">
+       <div class="mm-params-scroll">
+        <div class="mm-progress">
+          <button id="mmPlayBtn" type="button" aria-label="播放或暂停">▶</button>
+          <input id="mmScrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度" />
+          <span id="mmTimeLabel" class="mm-time">00:00 / 00:00</span>
+        </div>
+        <div>
+          <div class="mm-group-label">字幕语言</div>
+          <div class="mm-opts" id="mmLangOpts">
+            <button type="button" class="mm-opt" data-lang="zh">中文</button>
+            <button type="button" class="mm-opt is-active" data-lang="bilingual">双语</button>
+            <button type="button" class="mm-opt" data-lang="ko">原文</button>
+          </div>
+        </div>
+        <div>
+          <div class="mm-group-label">预设样式</div>
+          <div class="mm-presets" id="mmPresetOpts">
+            <button type="button" class="mm-preset is-active" data-preset="thin_outline"><span class="mm-preset-sample" style="color:#fff;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span><span class="mm-preset-name">细描边白字</span></button>
+            <button type="button" class="mm-preset" data-preset="soft_shadow"><span class="mm-preset-sample" style="color:#fff;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.85)">大家好</span><span class="mm-preset-name">柔影无描边</span></button>
+            <button type="button" class="mm-preset" data-preset="black_bar"><span class="mm-preset-sample" style="color:#fff;font-weight:700;background:rgba(0,0,0,.55)">大家好</span><span class="mm-preset-name">半透明黑底条</span></button>
+            <button type="button" class="mm-preset" data-preset="pink_white"><span class="mm-preset-sample" style="color:#ff9ec4;font-weight:700;text-shadow:1px 0 0 #fff,-1px 0 0 #fff,0 1px 0 #fff,0 -1px 0 #fff">大家好</span><span class="mm-preset-name">粉字白描边</span></button>
+            <button type="button" class="mm-preset" data-preset="yellow_black"><span class="mm-preset-sample" style="color:#ffe45e;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span><span class="mm-preset-name">黄字黑描边</span></button>
+            <button type="button" class="mm-preset" data-preset="plain_white"><span class="mm-preset-sample" style="color:#fff;font-weight:400">大家好</span><span class="mm-preset-name">纯白无边</span></button>
+          </div>
+        </div>
+        <div class="mm-row"><span class="mm-name">字号</span>
+          <input id="mmFontSize" type="range" min="30" max="200" step="5" value="100" aria-label="字号" />
+          <span class="mm-val" id="mmFontSizeVal">100%</span></div>
+        <div class="mm-row"><span class="mm-name">字重</span>
+          <div class="mm-opts" id="mmWeightOpts">
+            <button type="button" class="mm-opt" data-weight="normal" style="font-weight:400">细</button>
+            <button type="button" class="mm-opt is-active" data-weight="bold" style="font-weight:700">中</button>
+            <button type="button" class="mm-opt" data-weight="extrabold" style="font-weight:900">粗</button>
+          </div></div>
+        <div class="mm-row"><span class="mm-name">文字颜色</span>
+          <input id="mmFontColor" type="color" value="#ffffff" aria-label="文字颜色" />
+          <span class="mm-name" style="width:auto">描边颜色</span>
+          <input id="mmOutlineColor" type="color" value="#000000" aria-label="描边颜色" /></div>
+        <div class="mm-row"><span class="mm-name">描边粗细</span>
+          <input id="mmOutlineWidth" type="range" min="0" max="6" step="0.5" value="1.5" aria-label="描边粗细，0 为关" />
+          <span class="mm-val" id="mmOutlineWidthVal">1.5</span></div>
+        <div class="mm-row"><span class="mm-name">阴影</span>
+          <label class="mm-switch"><input id="mmShadowToggle" type="checkbox" checked /><span class="mm-track"></span></label>
+          <input id="mmShadowStrength" type="range" min="0" max="10" step="1" value="2" aria-label="阴影强弱" />
+          <span class="mm-val" id="mmShadowStrengthVal">2</span></div>
+        <div class="mm-row"><span class="mm-name">背景底条</span>
+          <label class="mm-switch"><input id="mmBoxToggle" type="checkbox" /><span class="mm-track"></span></label>
+          <input id="mmBoxColor" type="color" value="#000000" aria-label="底条颜色" /></div>
+        <div class="mm-row"><span class="mm-name">底条透明度</span>
+          <input id="mmBoxOpacity" type="range" min="0" max="100" step="5" value="55" aria-label="底条不透明度" />
+          <span class="mm-val" id="mmBoxOpacityVal">55%</span></div>
+        <div class="mm-row"><span class="mm-name">行距</span>
+          <input id="mmLineSpacing" type="range" min="100" max="180" step="5" value="130" aria-label="行距" />
+          <span class="mm-val" id="mmLineSpacingVal">1.30</span></div>
+        <div class="mm-pos-row"><span id="mmPosLabel">字幕位置：横 50% · 纵 86%</span>
+          <button id="mmPosResetBtn" type="button">回到底部居中</button></div>
+        <div class="mm-status" id="mmStatus"></div>
+       </div>
+       <div class="mm-params-foot">
+        <button id="mmExportBtn" type="button" class="mm-export-btn">🎬 导出字幕视频</button>
+        <button id="mmDownloadBtn" type="button" class="mm-download-btn is-hidden">⬇ 下载导出的视频</button>
+       </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 观看界面（独立全屏）：双语对照，内容由 JS 搬入 -->
+  <section id="mmWatchView" class="mm-view" aria-label="观看模式">
+    <button id="mmWatchBackBtn" type="button" class="mm-back" aria-label="返回">‹</button>
+    <div id="mmWatchLayout" class="mm-watch-layout"></div>
+  </section>
+
   <!-- 导出字幕视频设置面板 -->
   <div id="exportPanelMask" class="export-panel-mask is-hidden">
     <div class="export-panel" role="dialog" aria-label="导出字幕视频设置">
@@ -2892,12 +2957,12 @@
         </div></div>
       <div class="export-group"><div class="export-group-label">字幕样式</div>
         <div class="export-style-grid" data-export-group="style">
-          <button type="button" class="export-opt export-style-card " data-value="white_box"><span class="card-stage"><span class="card-sample sub-style-white_box">大家好</span></span><span class="card-name">白底黑字</span></button>
-          <button type="button" class="export-opt export-style-card " data-value="black_box"><span class="card-stage"><span class="card-sample sub-style-black_box">大家好</span></span><span class="card-name">黑底白字</span></button>
-          <button type="button" class="export-opt export-style-card " data-value="pink_box"><span class="card-stage"><span class="card-sample sub-style-pink_box">大家好</span></span><span class="card-name">粉底深粉字</span></button>
-          <button type="button" class="export-opt export-style-card " data-value="cyan_glass"><span class="card-stage"><span class="card-sample sub-style-cyan_glass">大家好</span></span><span class="card-name">青蓝玻璃</span></button>
-          <button type="button" class="export-opt export-style-card is-active" data-value="outline"><span class="card-stage"><span class="card-sample sub-style-outline">大家好</span></span><span class="card-name">描边字</span></button>
-          <button type="button" class="export-opt export-style-card " data-value="yellow_text"><span class="card-stage"><span class="card-sample sub-style-yellow_text">大家好</span></span><span class="card-name">黄字描边</span></button>
+          <button type="button" class="export-opt export-style-card is-active" data-value="thin_outline"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span></span><span class="card-name">细描边白字</span></button>
+          <button type="button" class="export-opt export-style-card" data-value="soft_shadow"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.85)">大家好</span></span><span class="card-name">柔影无描边</span></button>
+          <button type="button" class="export-opt export-style-card" data-value="black_bar"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:700;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:7px">大家好</span></span><span class="card-name">半透明黑底条</span></button>
+          <button type="button" class="export-opt export-style-card" data-value="pink_white"><span class="card-stage"><span class="card-sample" style="color:#ff9ec4;font-weight:700;text-shadow:1px 0 0 #fff,-1px 0 0 #fff,0 1px 0 #fff,0 -1px 0 #fff">大家好</span></span><span class="card-name">粉字白描边</span></button>
+          <button type="button" class="export-opt export-style-card" data-value="yellow_black"><span class="card-stage"><span class="card-sample" style="color:#ffe45e;font-weight:700;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000">大家好</span></span><span class="card-name">黄字黑描边</span></button>
+          <button type="button" class="export-opt export-style-card" data-value="plain_white"><span class="card-stage"><span class="card-sample" style="color:#fff;font-weight:400">大家好</span></span><span class="card-name">纯白无边</span></button>
         </div></div>
       <div class="export-custom-head"><span class="export-group-label">自定义样式</span>
         <span id="exportCustomBadge" class="custom-badge is-hidden">自定义中</span></div>
@@ -2915,7 +2980,7 @@
       <div class="export-group"><div class="export-group-label">字号</div>
         <div class="export-slider-row">
           <span style="font-size:12px">小</span>
-          <input id="exportFontSize" type="range" min="60" max="200" step="5" value="100" aria-label="字号百分比">
+          <input id="exportFontSize" type="range" min="30" max="200" step="5" value="100" aria-label="字号百分比">
           <span style="font-size:16px">大</span>
           <span id="exportFontSizeVal" class="export-slider-val">100%</span>
         </div></div>
@@ -3659,7 +3724,7 @@
       });
 
       dom.startJobBtn.addEventListener("click", async () => {
-        setVideoPlayingLayout(true);
+        /* 出字留在上传页看进度，完成后点导出/观看大按钮进独立界面 */
         lastLiveCaptionIndex = -2;
         updateLiveCaptions();
         clearJobTimers();
@@ -4141,18 +4206,18 @@
 
 
       /* 导出字幕视频（烧录） */
-      const exportOpts = { lang:"bilingual", style:"outline", font:"sans", weight:"bold", font_size:100, position:"bottom", aspect:"original", include_onscreen:true, custom:null };
+      const exportOpts = { lang:"bilingual", style:"thin_outline", font:"sans", weight:"bold", font_size:100, position:"bottom", aspect:"original", include_onscreen:true, custom:null };
       let exportPollTimer = null;
       // 预设 = 一组自定义参数；选预设填入自定义区，改任意参数切自定义
       const EXPORT_PRESETS = {
-        white_box:  { box:"box", box_color:"#ffffff", box_opacity:100, box_radius:8, font_color:"#000000", outline:"off", outline_color:"#000000", outline_width:2, shadow:"off" },
-        black_box:  { box:"box", box_color:"#000000", box_opacity:60, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:2, shadow:"off" },
-        pink_box:   { box:"box", box_color:"#ffd6e8", box_opacity:100, box_radius:8, font_color:"#c2185b", outline:"off", outline_color:"#c2185b", outline_width:2, shadow:"off" },
-        cyan_glass: { box:"box", box_color:"#0e7fa8", box_opacity:67, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#06384d", outline_width:2, shadow:"off" },
-        outline:    { box:"none", box_color:"#000000", box_opacity:60, box_radius:8, font_color:"#ffffff", outline:"on", outline_color:"#000000", outline_width:3, shadow:"on" },
-        yellow_text:{ box:"none", box_color:"#000000", box_opacity:60, box_radius:8, font_color:"#ffe600", outline:"on", outline_color:"#000000", outline_width:3, shadow:"on" }
+        thin_outline: { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, line_spacing:1.3 },
+        soft_shadow:  { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"on", shadow_strength:5, line_spacing:1.3 },
+        black_bar:    { box:"box", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, line_spacing:1.3 },
+        pink_white:   { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ff9ec4", outline:"on", outline_color:"#ffffff", outline_width:1.5, shadow:"on", shadow_strength:2, line_spacing:1.3 },
+        yellow_black: { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffe45e", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, line_spacing:1.3 },
+        plain_white:  { box:"none", box_color:"#000000", box_opacity:55, box_radius:8, font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, line_spacing:1.3 }
       };
-      const customState = { ...EXPORT_PRESETS.outline };
+      const customState = { ...EXPORT_PRESETS.thin_outline };
       window.__mmExportOpts = exportOpts;
       window.__mmCustomState = customState;
       window.__mmPresets = EXPORT_PRESETS;
@@ -4239,13 +4304,14 @@
             .forEach(([x, y]) => shadows.push(`${x}px ${y}px 0 ${c}`));
         }
         if (customState.shadow === "on")
-          shadows.push("2px 3px 4px rgba(0,0,0,.55)");
+          shadows.push(`0 ${(0.02*(customState.shadow_strength ?? 3)).toFixed(3)}em ${(0.04*(customState.shadow_strength ?? 3)).toFixed(3)}em rgba(0,0,0,.6)`);
         sub.style.textShadow = shadows.join(",") || "none";
         sub.style.fontFamily = exportOpts.font === "serif"
           ? "'Noto Serif CJK SC','Songti SC',serif"
           : "'Noto Sans CJK SC','PingFang SC',sans-serif";
         sub.style.fontWeight = { normal:400, bold:700, extrabold:900 }[exportOpts.weight] || 700;
         sub.style.fontSize = Math.round(17 * exportOpts.font_size / 100) + "px";
+        sub.style.lineHeight = String(customState.line_spacing ?? 1.3);
         pv.classList.toggle("is-top", exportOpts.position === "top");
         // 双语/仅中文只烧中文，韩语是原画面自带的（pv-orig 模拟）；
         // 仅韩文才烧我们生成的韩语。
@@ -4740,26 +4806,28 @@
 </script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 <script>
-/* ===== 导出模式 / 观看模式 + 词表记忆（2027-01-02，独立模块） =====
+/* ===== 导出/观看独立界面 + 词表记忆（2027-01-02 完全重改） =====
    所见即所得换算（与后端 app/subtitles.py to_ass 对齐）：
-   - 位置：pos_x/pos_y 为字幕块中心相对视频画面的百分比(0-100)。
-     预览 left/top 用同一百分比 + translate(-50%,-50%)；
-     后端 ASS 用 \an5\pos(round(pos_x/100*PlayResX), round(pos_y/100*PlayResY))。
-   - 字号：font_ratio = 0.052 * 字号百分比/100（相对视频高度）。
-     预览 font-size = 舞台高 * font_ratio；后端 Fontsize = round(视频高 * font_ratio)。
-   - 原文行字号 = 主行 0.75 倍（预览 .ec-ko 0.75em / 后端 \fs 主字号*0.75）。
-   - 描边：后端 Outline = round(outline_width * 视频高/720 * 1.5)；
-     预览 text-stroke = outline_width * 舞台高/720 px（描边一半在字内，视觉近似）。
-   - 底条：后端 BorderStyle=3，padding = max(4, 主字号*0.18 + box_radius*0.6)；
-     预览 padding .16em .55em 近似。ASS 底条无真圆角，预览圆角仅示意。
-   - 画幅固定 original（不裁切），保证预览画面=导出画面。 */
+   - 位置 pos_x/pos_y = 字幕块中心相对视频画面百分比；预览 left/top 同
+     百分比 + translate(-50%,-50%)，后端 ASS \an5\pos(百分比*PlayRes)。
+   - 字号 font_ratio = 0.052 * 字号%/100（相对视频高，30%-200%）；
+     预览 font-size = 画面高 * font_ratio，后端 Fontsize 同公式。
+   - 原文行 = 主行 0.75 倍。行距 line_spacing：预览 line-height 同值；
+     后端双语拆两条 Dialogue 按行距算两行中心纵坐标。
+   - 描边 0 = 关（后端 Outline=0）；>0 时后端
+     Outline = round(outline_width * 视频高/720 * 1.5)，预览 text-stroke 近似。
+   - 阴影 shadow on/off + shadow_strength 0-10；预览 text-shadow 偏移
+     0.02em*强弱、模糊 0.04em*强弱，后端 ASS Shadow 同比例换算。
+   - 底条后端 BorderStyle=3 无真圆角，预览圆角仅示意。
+   - 画幅固定 original 不裁切，预览画面 = 导出画面。 */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const moduleVideo = $("moduleVideo"), stage = $("exportStage"),
-        caption = $("exportCaption"), video = $("videoPlayer"),
-        playerFrame = $("playerFrame"), placeholder = $("exportPlaceholder");
-  if (!moduleVideo || !stage || !caption || !video) return;
+  const exportView = $("mmExportView"), watchView = $("mmWatchView"),
+        stageArea = $("mmStageArea"), frame = $("mmFrame"),
+        caption = $("mmCaption"), video = $("videoPlayer"),
+        playerFrame = $("playerFrame"), placeholder = $("mmPlaceholder");
+  if (!exportView || !watchView || !frame || !caption || !video) return;
   const state = () => window.__mmState || {};
   const BASE_FONT_RATIO = 0.052;
 
@@ -4783,24 +4851,39 @@
     try { localStorage.setItem(LS_MANUAL, e.target.value); } catch (_) {}
   });
 
-  /* ---------- 导出参数状态 ---------- */
+  /* ---------- 观看界面：把双语对照内容搬入独立界面 ---------- */
+  const watchLayout = $("mmWatchLayout");
+  const videoStage = document.querySelector("#moduleVideo .video-stage");
+  const subtitleSection = document.querySelector("#moduleVideo .subtitle-section");
+  if (videoStage) watchLayout.appendChild(videoStage);
+  if (subtitleSection) watchLayout.appendChild(subtitleSection);
+
+  /* ---------- 导出参数状态与新预设 ---------- */
+  const PRESETS = {
+    thin_outline: { font_color:"#ffffff", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
+    soft_shadow:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"on", shadow_strength:5, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
+    black_bar:    { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"box", box_color:"#000000", box_opacity:55, weight:"bold" },
+    pink_white:   { font_color:"#ff9ec4", outline:"on", outline_color:"#ffffff", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
+    yellow_black: { font_color:"#ffe45e", outline:"on", outline_color:"#000000", outline_width:1.5, shadow:"on", shadow_strength:2, box:"none", box_color:"#000000", box_opacity:55, weight:"bold" },
+    plain_white:  { font_color:"#ffffff", outline:"off", outline_color:"#000000", outline_width:0, shadow:"off", shadow_strength:0, box:"none", box_color:"#000000", box_opacity:55, weight:"normal" }
+  };
   const ep = {
-    lang: "bilingual", style: "outline", font_size: 100,
-    pos_x: 50, pos_y: 86,
-    box: "none", box_color: "#000000", box_opacity: 60, box_radius: 8,
-    font_color: "#ffffff", outline: "on", outline_color: "#000000",
-    outline_width: 3, shadow: "on"
+    lang: "bilingual", style: "thin_outline", font_size: 100,
+    pos_x: 50, pos_y: 86, box_radius: 8, line_spacing: 1.3,
+    ...PRESETS.thin_outline
   };
   const hexRgba = (hex, pct) => {
     const n = parseInt(hex.slice(1), 16);
     return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${pct / 100})`;
   };
   function applyPreview() {
-    const h = stage.clientHeight || 360;
-    const fontPx = Math.max(11, h * BASE_FONT_RATIO * ep.font_size / 100);
+    const h = frame.clientHeight || 360;
+    const fontPx = Math.max(8, h * BASE_FONT_RATIO * ep.font_size / 100);
     caption.style.left = ep.pos_x + "%";
     caption.style.top = ep.pos_y + "%";
     caption.style.fontSize = fontPx + "px";
+    caption.style.lineHeight = String(ep.line_spacing);
+    caption.style.fontWeight = { normal:400, bold:700, extrabold:900 }[ep.weight] || 700;
     caption.style.color = ep.font_color;
     caption.style.background = ep.box === "box"
       ? hexRgba(ep.box_color, ep.box_opacity) : "transparent";
@@ -4808,11 +4891,12 @@
       ? ep.outline_width * h / 720 : 0;
     caption.style.webkitTextStroke = stroke ? `${stroke}px ${ep.outline_color}` : "";
     caption.style.paintOrder = "stroke fill";
-    caption.style.textShadow = ep.shadow === "on"
-      ? "0.06em 0.08em 0.12em rgba(0,0,0,.55)" : "none";
-    caption.querySelector(".ec-zh").style.display = ep.lang === "ko" ? "none" : "";
-    caption.querySelector(".ec-ko").style.display = ep.lang === "zh" ? "none" : "";
-    $("epPosLabel").textContent =
+    caption.style.textShadow = ep.shadow === "on" && ep.shadow_strength > 0
+      ? `0 ${(0.02 * ep.shadow_strength).toFixed(3)}em ${(0.04 * ep.shadow_strength).toFixed(3)}em rgba(0,0,0,.6)`
+      : "none";
+    caption.querySelector(".mm-zh").style.display = ep.lang === "ko" ? "none" : "";
+    caption.querySelector(".mm-ko").style.display = ep.lang === "zh" ? "none" : "";
+    $("mmPosLabel").textContent =
       `字幕位置：横 ${Math.round(ep.pos_x)}% · 纵 ${Math.round(ep.pos_y)}%`;
   }
   function syncToExportOpts() {
@@ -4822,47 +4906,88 @@
       box: ep.box, box_color: ep.box_color, box_opacity: ep.box_opacity,
       box_radius: ep.box_radius, font_color: ep.font_color,
       outline: ep.outline, outline_color: ep.outline_color,
-      outline_width: ep.outline_width, shadow: ep.shadow
+      outline_width: ep.outline_width, shadow: ep.shadow,
+      shadow_strength: ep.shadow_strength, line_spacing: ep.line_spacing
     });
-    opts.lang = ep.lang; opts.style = ep.style;
+    opts.lang = ep.lang; opts.style = ep.style; opts.weight = ep.weight;
     opts.font_size = ep.font_size; opts.aspect = "original";
     opts.position = ep.pos_y < 50 ? "top" : "bottom";
     opts.pos_x = Math.round(ep.pos_x * 10) / 10;
     opts.pos_y = Math.round(ep.pos_y * 10) / 10;
     opts.font_ratio = BASE_FONT_RATIO * ep.font_size / 100;
-    opts.custom = { ...cust, font: opts.font, weight: opts.weight,
+    opts.custom = { ...cust, font: opts.font, weight: ep.weight,
                     font_size: ep.font_size };
     if (window.__mmSyncExportUI) window.__mmSyncExportUI();
   }
 
-  /* ---------- 模式切换：视频元素在两模式间搬家，共用同一视频/字幕 ---------- */
-  let mode = "export";
-  function setMode(next) {
-    mode = next;
-    moduleVideo.classList.toggle("mode-export", next === "export");
-    moduleVideo.classList.toggle("mode-watch", next === "watch");
-    $("modeExportBtn").classList.toggle("is-active", next === "export");
-    $("modeWatchBtn").classList.toggle("is-active", next === "watch");
-    $("modeExportBtn").setAttribute("aria-selected", String(next === "export"));
-    $("modeWatchBtn").setAttribute("aria-selected", String(next === "watch"));
+  /* ---------- 界面进出：独立全屏，body 锁滚，视频搬家保进度 ---------- */
+  let openName = null, hintTimer = null;
+  function moveVideo(toExport) {
     const t = video.currentTime, wasPaused = video.paused;
-    if (next === "export") stage.insertBefore(video, caption);
-    else playerFrame.insertBefore(video, playerFrame.firstChild);
+    if (toExport) frame.insertBefore(video, caption);
+    else if (playerFrame) playerFrame.insertBefore(video, playerFrame.firstChild);
     if (video.src && Math.abs(video.currentTime - t) > 0.3) video.currentTime = t;
     if (video.src && !wasPaused) video.play().catch(() => {});
+  }
+  function openView(name) {
+    openName = name;
+    exportView.classList.toggle("is-open", name === "export");
+    watchView.classList.toggle("is-open", name === "watch");
+    document.body.classList.add("mm-lock");
+    moveVideo(name === "export");
+    if (name === "export") {
+      requestAnimationFrame(() => { fitFrame(); applyPreview(); refreshCaption(); });
+      const hint = $("mmHint");
+      hint.classList.add("is-show");
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => hint.classList.remove("is-show"), 2000);
+    }
+  }
+  function closeView() {
+    openName = null;
+    exportView.classList.remove("is-open");
+    watchView.classList.remove("is-open");
+    document.body.classList.remove("mm-lock");
+    try { video.pause(); } catch (_) {}
+    if (state().mockPlayer) state().mockPlayer.playing = false;
+    moveVideo(false);
+    window.scrollTo({ top: 0 });
+  }
+  $("mmEnterExportBtn").addEventListener("click", () => openView("export"));
+  $("mmEnterWatchBtn").addEventListener("click", () => openView("watch"));
+  $("mmExportBackBtn").addEventListener("click", closeView);
+  $("mmWatchBackBtn").addEventListener("click", closeView);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && openName) closeView();
+  });
+
+  /* ---------- 舞台贴合视频宽高比，尺寸只随窗口/视频变，不随面板滚 ---------- */
+  function fitFrame() {
+    const availW = Math.max(80, stageArea.clientWidth - 20);
+    const availH = Math.max(80, stageArea.clientHeight - 20);
+    const ratio = (video.videoWidth && video.videoHeight)
+      ? video.videoWidth / video.videoHeight
+      : (window.innerWidth > window.innerHeight ? 16 / 9 : 9 / 16);
+    let w = availW, h = w / ratio;
+    if (h > availH) { h = availH; w = h * ratio; }
+    frame.style.width = Math.round(w) + "px";
+    frame.style.height = Math.round(h) + "px";
     applyPreview();
   }
-  $("modeExportBtn").addEventListener("click", () => setMode("export"));
-  $("modeWatchBtn").addEventListener("click", () => setMode("watch"));
+  video.addEventListener("loadedmetadata", fitFrame);
+  window.addEventListener("resize", () => { if (openName === "export") fitFrame(); });
+  window.addEventListener("orientationchange", () => {
+    setTimeout(() => { if (openName === "export") fitFrame(); }, 120);
+  });
 
-  /* ---------- 字幕拖动（pointer events + rAF 跟手） ---------- */
+  /* ---------- 字幕拖动：pointer events 跟手，不触发页面滚动 ---------- */
   let drag = null, dragRaf = 0;
   caption.addEventListener("pointerdown", (e) => {
-    const r = stage.getBoundingClientRect();
+    const r = frame.getBoundingClientRect();
     drag = { dx: e.clientX - r.left - ep.pos_x / 100 * r.width,
              dy: e.clientY - r.top - ep.pos_y / 100 * r.height, r };
     caption.setPointerCapture(e.pointerId);
-    e.preventDefault();
+    e.preventDefault(); e.stopPropagation();
   });
   caption.addEventListener("pointermove", (e) => {
     if (!drag) return;
@@ -4870,61 +4995,94 @@
     ep.pos_x = Math.min(95, Math.max(5, (e.clientX - r.left - drag.dx) / r.width * 100));
     ep.pos_y = Math.min(96, Math.max(4, (e.clientY - r.top - drag.dy) / r.height * 100));
     if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; applyPreview(); });
+    e.preventDefault();
   });
-  const endDrag = () => { drag = null; syncToExportOpts(); };
+  const endDrag = () => { if (drag) { drag = null; syncToExportOpts(); } };
   caption.addEventListener("pointerup", endDrag);
   caption.addEventListener("pointercancel", endDrag);
-  $("epPosResetBtn").addEventListener("click", () => {
+  $("mmPosResetBtn").addEventListener("click", () => {
     ep.pos_x = 50; ep.pos_y = 86; applyPreview(); syncToExportOpts();
   });
 
   /* ---------- 参数面板 ---------- */
-  const bindOpts = (boxId, attr, fn) => {
+  function clearPresetActive() {
+    $("mmPresetOpts").querySelectorAll(".mm-preset")
+      .forEach((b) => b.classList.remove("is-active"));
+  }
+  function syncControls() {
+    $("mmFontSize").value = ep.font_size;
+    $("mmFontSizeVal").textContent = ep.font_size + "%";
+    $("mmFontColor").value = ep.font_color;
+    $("mmOutlineColor").value = ep.outline_color;
+    $("mmOutlineWidth").value = ep.outline_width;
+    $("mmOutlineWidthVal").textContent = ep.outline_width > 0 ? ep.outline_width : "关";
+    $("mmShadowToggle").checked = ep.shadow === "on";
+    $("mmShadowStrength").value = ep.shadow_strength;
+    $("mmShadowStrengthVal").textContent = ep.shadow_strength;
+    $("mmBoxToggle").checked = ep.box === "box";
+    $("mmBoxColor").value = ep.box_color;
+    $("mmBoxOpacity").value = ep.box_opacity;
+    $("mmBoxOpacityVal").textContent = ep.box_opacity + "%";
+    $("mmLineSpacing").value = Math.round(ep.line_spacing * 100);
+    $("mmLineSpacingVal").textContent = ep.line_spacing.toFixed(2);
+    $("mmWeightOpts").querySelectorAll(".mm-opt")
+      .forEach((b) => b.classList.toggle("is-active", b.dataset.weight === ep.weight));
+    $("mmLangOpts").querySelectorAll(".mm-opt")
+      .forEach((b) => b.classList.toggle("is-active", b.dataset.lang === ep.lang));
+  }
+  const bindOpts = (boxId, cls, attr, fn) => {
     $(boxId).addEventListener("click", (e) => {
-      const btn = e.target.closest(".ep-opt"); if (!btn) return;
-      $(boxId).querySelectorAll(".ep-opt")
+      const btn = e.target.closest("." + cls); if (!btn) return;
+      $(boxId).querySelectorAll("." + cls)
         .forEach((b) => b.classList.toggle("is-active", b === btn));
       fn(btn.dataset[attr]); applyPreview(); syncToExportOpts();
     });
   };
-  bindOpts("epLangOpts", "lang", (v) => { ep.lang = v; });
-  bindOpts("epPresetOpts", "preset", (name) => {
-    const preset = (window.__mmPresets || {})[name];
-    if (preset) Object.assign(ep, preset);
+  bindOpts("mmLangOpts", "mm-opt", "lang", (v) => { ep.lang = v; });
+  bindOpts("mmWeightOpts", "mm-opt", "weight", (v) => { ep.weight = v; clearPresetActive(); });
+  bindOpts("mmPresetOpts", "mm-preset", "preset", (name) => {
+    if (PRESETS[name]) Object.assign(ep, PRESETS[name]);
     ep.style = name;
-    $("epFontColor").value = ep.font_color;
-    $("epOutlineColor").value = ep.outline_color;
-    $("epOutlineWidth").value = ep.outline_width;
-    $("epOutlineWidthVal").textContent = ep.outline_width;
-    $("epBoxToggle").checked = ep.box === "box";
-    $("epBoxColor").value = ep.box_color;
-    $("epBoxOpacity").value = ep.box_opacity;
-    $("epBoxOpacityVal").textContent = ep.box_opacity + "%";
+    syncControls();
   });
-  const bindRange = (id, valId, suffix, fn) => {
+  const bindRange = (id, valId, fmtVal, fn) => {
     $(id).addEventListener("input", (e) => {
       fn(Number(e.target.value));
-      $(valId).textContent = e.target.value + suffix;
-      applyPreview(); syncToExportOpts();
+      $(valId).textContent = fmtVal(Number(e.target.value));
+      clearPresetActive(); applyPreview(); syncToExportOpts();
     });
   };
-  bindRange("epFontSize", "epFontSizeVal", "%", (v) => { ep.font_size = v; });
-  bindRange("epOutlineWidth", "epOutlineWidthVal", "", (v) => {
+  bindRange("mmFontSize", "mmFontSizeVal", (v) => v + "%", (v) => { ep.font_size = v; });
+  bindRange("mmOutlineWidth", "mmOutlineWidthVal", (v) => v > 0 ? String(v) : "关", (v) => {
     ep.outline_width = v; ep.outline = v > 0 ? "on" : "off";
   });
-  bindRange("epBoxOpacity", "epBoxOpacityVal", "%", (v) => { ep.box_opacity = v; });
-  [["epFontColor", "font_color"], ["epOutlineColor", "outline_color"],
-   ["epBoxColor", "box_color"]].forEach(([id, key]) => {
+  bindRange("mmShadowStrength", "mmShadowStrengthVal", String, (v) => {
+    ep.shadow_strength = v;
+    if (v > 0) { ep.shadow = "on"; $("mmShadowToggle").checked = true; }
+  });
+  bindRange("mmBoxOpacity", "mmBoxOpacityVal", (v) => v + "%", (v) => { ep.box_opacity = v; });
+  bindRange("mmLineSpacing", "mmLineSpacingVal", (v) => (v / 100).toFixed(2),
+            (v) => { ep.line_spacing = v / 100; });
+  [["mmFontColor", "font_color"], ["mmOutlineColor", "outline_color"],
+   ["mmBoxColor", "box_color"]].forEach(([id, key]) => {
     $(id).addEventListener("input", (e) => {
-      ep[key] = e.target.value; applyPreview(); syncToExportOpts();
+      ep[key] = e.target.value;
+      clearPresetActive(); applyPreview(); syncToExportOpts();
     });
   });
-  $("epBoxToggle").addEventListener("change", (e) => {
+  $("mmBoxToggle").addEventListener("change", (e) => {
     ep.box = e.target.checked ? "box" : "none";
-    applyPreview(); syncToExportOpts();
+    clearPresetActive(); applyPreview(); syncToExportOpts();
+  });
+  $("mmShadowToggle").addEventListener("change", (e) => {
+    ep.shadow = e.target.checked ? "on" : "off";
+    if (e.target.checked && ep.shadow_strength === 0) {
+      ep.shadow_strength = 3; syncControls();
+    }
+    clearPresetActive(); applyPreview(); syncToExportOpts();
   });
 
-  /* ---------- 播放控制 + 当前句跟随 ---------- */
+  /* ---------- 播放：点视频切换 + 极小浮钮 + 参数区细进度条 ---------- */
   const fmt = (s) => {
     s = Math.max(0, Math.floor(s || 0));
     return String(Math.floor(s / 60)).padStart(2, "0") + ":" +
@@ -4935,26 +5093,32 @@
                                    : (state().mockPlayer || {}).currentTime || 0;
   const duration = () => hasVideo() ? (video.duration || 0)
                                     : (state().mockPlayer || {}).duration || 0;
-  $("epPlayBtn").addEventListener("click", () => {
+  function togglePlay() {
     if (hasVideo()) {
       if (video.paused) video.play().catch(() => {}); else video.pause();
     } else if (state().mockPlayer) {
       state().mockPlayer.playing = !state().mockPlayer.playing;
       state().mockPlayer.lastFrameTs = performance.now();
     }
+  }
+  frame.addEventListener("click", (e) => {
+    if (e.target.closest(".mm-caption, .mm-play-fab")) return;
+    togglePlay();
   });
+  $("mmPlayFab").addEventListener("click", (e) => { e.stopPropagation(); togglePlay(); });
+  $("mmPlayBtn").addEventListener("click", togglePlay);
   let scrubbing = false;
-  $("epScrubber").addEventListener("input", (e) => {
+  $("mmScrubber").addEventListener("input", (e) => {
     scrubbing = true;
     const target = Number(e.target.value) / 1000 * duration();
     if (hasVideo()) video.currentTime = target;
     else if (state().mockPlayer) state().mockPlayer.currentTime = target;
   });
-  $("epScrubber").addEventListener("change", () => { scrubbing = false; });
+  $("mmScrubber").addEventListener("change", () => { scrubbing = false; });
 
   let lastSegKey = "";
   function refreshCaption() {
-    if (mode !== "export") return;
+    if (openName !== "export") return;
     placeholder.style.display = hasVideo() ? "none" : "";
     const segs = state().segments || [];
     const t = curTime();
@@ -4966,61 +5130,43 @@
     const key = zh + "|" + ko;
     if (key !== lastSegKey) {
       lastSegKey = key;
-      caption.querySelector(".ec-zh").textContent = zh;
-      caption.querySelector(".ec-ko").textContent = ko;
+      caption.querySelector(".mm-zh").textContent = zh;
+      caption.querySelector(".mm-ko").textContent = ko;
     }
     const playing = hasVideo() ? !video.paused
                                : Boolean((state().mockPlayer || {}).playing);
-    $("epPlayBtn").textContent = playing ? "⏸ 暂停" : "▶ 播放";
+    $("mmPlayFab").textContent = playing ? "⏸" : "▶";
+    $("mmPlayBtn").textContent = playing ? "⏸" : "▶";
     if (!scrubbing && duration() > 0)
-      $("epScrubber").value = String(Math.round(t / duration() * 1000));
-    $("epTimeLabel").textContent = fmt(t) + " / " + fmt(duration());
+      $("mmScrubber").value = String(Math.round(t / duration() * 1000));
+    $("mmTimeLabel").textContent = fmt(t) + " / " + fmt(duration());
     const up = $("uploadStatusText");
-    if (up && !$("epStatus").dataset.locked)
-      $("epStatus").textContent = segs.length ? "" : up.textContent;
+    if (up && !$("mmStatus").dataset.locked)
+      $("mmStatus").textContent = segs.length ? "" : up.textContent;
   }
-  /* 舞台贴合视频宽高比：位置百分比 = 画面百分比，无黑边偏差 */
-  function fitStage() {
-    const wrap = stage.parentElement;
-    const availW = wrap.clientWidth, availH = Math.max(120, wrap.clientHeight - 56);
-    const ratio = (video.videoWidth && video.videoHeight)
-      ? video.videoWidth / video.videoHeight
-      : (window.innerWidth > window.innerHeight ? 16 / 9 : 9 / 16);
-    let w = availW, h = w / ratio;
-    if (h > availH) { h = availH; w = h * ratio; }
-    stage.style.width = Math.round(w) + "px";
-    stage.style.height = Math.round(h) + "px";
-    stage.style.margin = "0 auto";
-    applyPreview();
-  }
-  video.addEventListener("loadedmetadata", fitStage);
   setInterval(refreshCaption, 180);
-  window.addEventListener("resize", fitStage);
-  if (window.ResizeObserver) new ResizeObserver(fitStage).observe(stage.parentElement);
 
   /* ---------- 导出：同步参数后走现有导出 API 流程 ---------- */
-  $("epExportBtn").addEventListener("click", () => {
+  $("mmExportBtn").addEventListener("click", () => {
     if (!(state().segments || []).length) {
-      $("epStatus").textContent = "先上传视频、开始出字，生成字幕后再导出";
+      $("mmStatus").textContent = "先上传视频、开始出字，生成字幕后再导出";
       return;
     }
     syncToExportOpts();
-    $("epStatus").dataset.locked = "1";
-    $("epDownloadBtn").classList.add("is-hidden");
+    $("mmStatus").dataset.locked = "1";
+    $("mmDownloadBtn").classList.add("is-hidden");
     $("exportConfirmBtn").click();
   });
   if ($("exportStatus")) new MutationObserver(() => {
     const txt = $("exportStatus").textContent;
-    if (txt) $("epStatus").textContent = txt;
+    if (txt) $("mmStatus").textContent = txt;
     if (!$("exportDownloadBtn").classList.contains("is-hidden"))
-      $("epDownloadBtn").classList.remove("is-hidden");
+      $("mmDownloadBtn").classList.remove("is-hidden");
   }).observe($("exportStatus"), { childList: true, characterData: true, subtree: true });
-  $("epDownloadBtn").addEventListener("click", () => $("exportDownloadBtn").click());
+  $("mmDownloadBtn").addEventListener("click", () => $("exportDownloadBtn").click());
 
-  setMode("export");
-  fitStage();
+  syncControls();
   syncToExportOpts();
-  refreshCaption();
 })();
 </script>
 </body>

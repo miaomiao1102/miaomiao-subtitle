@@ -70,6 +70,19 @@ STYLES = {
                        back_col="&H64000000", border_style=1, shadow=1),
     "yellow_text": dict(primary="&H0000E6FF", outline_col="&H00000000",
                         back_col="&H64000000", border_style=1, shadow=1),
+    # 2027-01-02 新预设（干净字幕组风）
+    "thin_outline": dict(primary="&H00FFFFFF", outline_col="&H00000000",
+                         back_col="&H64000000", border_style=1, shadow=1),
+    "soft_shadow": dict(primary="&H00FFFFFF", outline_col="&H00000000",
+                        back_col="&H64000000", border_style=1, shadow=2),
+    "black_bar": dict(primary="&H00FFFFFF", outline_col="&H73000000",
+                      back_col="&H73000000", border_style=3, shadow=0),
+    "pink_white": dict(primary="&H00C49EFF", outline_col="&H00FFFFFF",
+                       back_col="&H64000000", border_style=1, shadow=1),
+    "yellow_black": dict(primary="&H005EE4FF", outline_col="&H00000000",
+                         back_col="&H64000000", border_style=1, shadow=1),
+    "plain_white": dict(primary="&H00FFFFFF", outline_col="&H00000000",
+                        back_col="&H64000000", border_style=1, shadow=0),
 }
 WEIGHTS = {"normal": 0, "bold": -1, "extrabold": -1}
 
@@ -94,10 +107,35 @@ PRESET_CUSTOM = {
     "yellow_text": dict(box="none", box_color="#000000", box_opacity=60,
                         box_radius=8, font_color="#ffe600", outline="on",
                         outline_color="#000000", outline_width=3, shadow="on"),
+    "thin_outline": dict(box="none", box_color="#000000", box_opacity=55,
+                         box_radius=8, font_color="#ffffff", outline="on",
+                         outline_color="#000000", outline_width=1.5,
+                         shadow="on", shadow_strength=2, line_spacing=1.3),
+    "soft_shadow": dict(box="none", box_color="#000000", box_opacity=55,
+                        box_radius=8, font_color="#ffffff", outline="off",
+                        outline_color="#000000", outline_width=0,
+                        shadow="on", shadow_strength=5, line_spacing=1.3),
+    "black_bar": dict(box="box", box_color="#000000", box_opacity=55,
+                      box_radius=8, font_color="#ffffff", outline="off",
+                      outline_color="#000000", outline_width=0,
+                      shadow="off", shadow_strength=0, line_spacing=1.3),
+    "pink_white": dict(box="none", box_color="#000000", box_opacity=55,
+                       box_radius=8, font_color="#ff9ec4", outline="on",
+                       outline_color="#ffffff", outline_width=1.5,
+                       shadow="on", shadow_strength=2, line_spacing=1.3),
+    "yellow_black": dict(box="none", box_color="#000000", box_opacity=55,
+                         box_radius=8, font_color="#ffe45e", outline="on",
+                         outline_color="#000000", outline_width=1.5,
+                         shadow="on", shadow_strength=2, line_spacing=1.3),
+    "plain_white": dict(box="none", box_color="#000000", box_opacity=55,
+                        box_radius=8, font_color="#ffffff", outline="off",
+                        outline_color="#000000", outline_width=0,
+                        shadow="off", shadow_strength=0, line_spacing=1.3),
 }
 CUSTOM_FIELDS = {"box", "box_color", "box_opacity", "box_radius",
                  "font_color", "font_size", "weight", "font",
-                 "outline", "outline_color", "outline_width", "shadow"}
+                 "outline", "outline_color", "outline_width", "shadow",
+                 "shadow_strength", "line_spacing"}
 _HEX_RE = re.compile(r"^#?[0-9a-fA-F]{6}$")
 
 
@@ -135,7 +173,9 @@ def validate_custom(custom) -> dict:
                 raise ValueError(f"invalid custom.{field}: {v} (want #RRGGBB)")
             out[field] = "#" + v.lstrip("#").lower()
     for field, lo, hi in (("box_opacity", 0, 100), ("box_radius", 0, 40),
-                          ("outline_width", 0, 6), ("font_size", 60, 200)):
+                          ("outline_width", 0, 6), ("font_size", 30, 200),
+                          ("shadow_strength", 0, 10),
+                          ("line_spacing", 0.8, 2.0)):
         if field in custom:
             try:
                 v = float(custom[field])
@@ -150,9 +190,9 @@ def validate_custom(custom) -> dict:
 
 def _font_pct(font_size) -> float:
     if isinstance(font_size, (int, float)):
-        return min(200.0, max(60.0, float(font_size)))
+        return min(200.0, max(30.0, float(font_size)))
     if str(font_size).strip().isdigit():
-        return min(200.0, max(60.0, float(font_size)))
+        return min(200.0, max(30.0, float(font_size)))
     return float(FONT_SIZES.get(font_size, 100))
 
 
@@ -194,9 +234,11 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
         if "font_size" in merged:
             font_size = merged.pop("font_size")
         pct = _font_pct(font_size)
-        zh_px = max(14, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
+        zh_px = max(10, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
         primary = _ass_color(merged["font_color"])
-        shadow_px = max(1, round(zh_px * 0.06)) if merged["shadow"] == "on" else 0
+        _ss = float(merged.get("shadow_strength", 3))
+        shadow_px = (max(1, round(zh_px * 0.02 * _ss))
+                     if merged["shadow"] == "on" and _ss > 0 else 0)
         if merged["box"] == "box":
             border_style = 3
             box_col = _ass_color(merged["box_color"], merged["box_opacity"])
@@ -206,7 +248,7 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
             border_style = 1
             outline_col = _ass_color(merged["outline_color"])
             back_col = "&H64000000"
-            if merged["outline"] == "on":
+            if merged["outline"] == "on" and merged["outline_width"] > 0:
                 outline = max(1, round(merged["outline_width"]
                                        * height / 720 * 1.5))
                 if weight == "extrabold":
@@ -218,10 +260,16 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
                   shadow=shadow_px)
     else:
         pct = _font_pct(font_size)
-        zh_px = max(14, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
+        zh_px = max(10, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
         st = STYLES.get(style, STYLES["outline"])
         if st["border_style"] == 3:
             outline = max(6, round(zh_px * 0.28))
+        elif style in ("soft_shadow", "plain_white"):
+            outline = 0
+        elif style in ("thin_outline", "pink_white", "yellow_black"):
+            outline = max(1, round(1.5 * height / 720 * 1.5))
+            if weight == "extrabold":
+                outline += max(1, round(zh_px * 0.03))
         else:
             outline = max(2, round(zh_px * (0.13 if style == "yellow_text" else 0.09)))
             if weight == "extrabold":
@@ -253,12 +301,14 @@ Style: Default,{font_name},{zh_px},{st['primary']},&H000000FF,{st['outline_col']
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
-    ko_px = max(10, round(zh_px * 0.75))
+    ko_px = max(8, round(zh_px * 0.75))
     pos_tag = ""
     if pos_x is not None and pos_y is not None:
         px = round(min(100.0, max(0.0, float(pos_x))) / 100 * width)
         py = round(min(100.0, max(0.0, float(pos_y))) / 100 * height)
         pos_tag = f"{{\\an5\\pos({px},{py})}}"
+    line_spacing = float((cust or {}).get("line_spacing", 1.3)) \
+        if cust else 1.3
     events = []
     for seg in segs:
         if lang == "ko":
@@ -269,6 +319,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             zh_t, ko_t = _ass_escape(seg.zh), _ass_escape(seg.ko)
             text = zh_t + (f"\\N{{\\fs{ko_px}}}{ko_t}" if ko_t else "")
         if not text.strip("\\N{}fs0123456789 "):
+            continue
+        if pos_tag and lang == "bilingual" and _ass_escape(seg.ko):
+            # Line spacing: two events, centres offset by line heights.
+            cy = round(min(100.0, max(0.0, float(pos_y))) / 100 * height)
+            cx = round(min(100.0, max(0.0, float(pos_x))) / 100 * width)
+            gap = (line_spacing - 1.0) * zh_px
+            zh_y = round(cy - (ko_px + gap) / 2)
+            ko_y = round(cy + (zh_px + gap) / 2)
+            events.append(
+                f"Dialogue: 0,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"
+                f"Default,,0,0,0,,{{\\an5\\pos({cx},{zh_y})}}"
+                f"{_ass_escape(seg.zh)}")
+            events.append(
+                f"Dialogue: 0,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"
+                f"Default,,0,0,0,,{{\\an5\\pos({cx},{ko_y})}}"
+                f"{{\\fs{ko_px}}}{_ass_escape(seg.ko)}")
             continue
         events.append(
             f"Dialogue: 0,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"
