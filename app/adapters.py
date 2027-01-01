@@ -109,7 +109,20 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[S
         "https://speech.googleapis.com/v1/speech:recognize",
         params=params, headers=headers, json=body, timeout=180,
     )
-    r.raise_for_status()
+    if r.status_code == 400:
+        # Some model/language combos are rejected; retry plainer configs.
+        for drop in (("useEnhanced",), ("useEnhanced", "model"),
+                     ("useEnhanced", "model", "alternativeLanguageCodes")):
+            cfg = {k: v for k, v in body["config"].items() if k not in drop}
+            r = httpx.post(
+                "https://speech.googleapis.com/v1/speech:recognize",
+                params=params, headers=headers,
+                json={"config": cfg, "audio": body["audio"]}, timeout=180,
+            )
+            if r.status_code != 400:
+                break
+    if r.status_code >= 400:
+        raise RuntimeError(f"Google Speech {r.status_code}: {r.text[:300]}")
     segs = []
     for result in r.json().get("results", []):
         alt = result["alternatives"][0]
