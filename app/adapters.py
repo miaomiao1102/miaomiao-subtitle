@@ -459,8 +459,9 @@ def _extract_caption_frames(src: str, tmp: str) -> list[tuple[float, Path]]:
     """3fps frames with timestamps; every frame kept.
 
     Captions can appear/disappear inside a second and a caption swap is
-    too small an image change for scene detection, so no dedup: the
-    empty frames are what tell us a caption disappeared. Timestamps
+    too small an image change for scene detection, so extraction keeps
+    everything; _dedupe_caption_frames then drops unchanged frames by
+    caption-strip hash before anything is sent to Gemini. Timestamps
     come from the showinfo filter (pts_time per frame).
     """
     pattern = str(Path(tmp) / "f-%05d.jpg")
@@ -477,19 +478,76 @@ def _extract_caption_frames(src: str, tmp: str) -> list[tuple[float, Path]]:
             f"抽帧失败：{out.stderr[-300:] if out.stderr else 'no frames'}")
     if len(times) < len(files):
         times += [float(i) for i in range(len(times), len(files))]
-    frames = list(zip(times, files))
-    cap = 3600  # ~20min at 3fps; longer videos thin out evenly
-    if len(frames) > cap:
-        step = len(frames) / cap
-        frames = [frames[int(i * step)] for i in range(cap)]
-    return frames
+    return list(zip(times, files))
+
+
+# Bottom strip where burned-in captions live; hashed locally so frames
+# whose caption region did not change never reach Gemini (free quota).
+_HASH_W, _HASH_H = 64, 18
+_HASH_THRESHOLD = 0.02   # >2% of hash bits flipped vs last kept = change
+_HASH_MAX_GAP = 3.0      # heartbeat: keep a frame at least every 3s
+
+
+def _caption_region_hashes(src: str) -> list[int]:
+    """Perceptual (average) hash of the bottom caption strip, 3fps.
+
+    ffmpeg crops the bottom 35%, shrinks to 64x18 gray and streams raw
+    bytes; each frame becomes a 1152-bit hash vs its own mean. No image
+    library needed. Returns [] on any failure (caller keeps all frames).
+    """
+    vf = (f"fps=3,crop=iw:ih*0.35:0:ih*0.65,"
+          f"scale={_HASH_W}:{_HASH_H},format=gray")
+    try:
+        out = subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-i", src, "-vf", vf,
+             "-fps_mode", "vfr", "-f", "rawvideo", "-"],
+            capture_output=True, timeout=900)
+    except Exception:  # noqa: BLE001 - dedup is best-effort, never fatal
+        return []
+    size = _HASH_W * _HASH_H
+    raw = out.stdout
+    hashes = []
+    for i in range(0, len(raw) - size + 1, size):
+        px = raw[i:i + size]
+        mean = sum(px) / size
+        h = 0
+        for p in px:
+            h = (h << 1) | (p > mean)
+        hashes.append(h)
+    return hashes
+
+
+def _dedupe_caption_frames(
+        frames: list[tuple[float, Path]],
+        hashes: list[int]) -> list[tuple[float, Path]]:
+    """Keep only frames where the caption strip changed (+heartbeat).
+
+    Compared against the last KEPT frame so slow drift accumulates.
+    A caption appearing/disappearing flips the strip hash, so those
+    frames are kept and segment timing still follows the screen.
+    Fail-open: hash/frame count mismatch keeps every frame.
+    """
+    if not frames or len(hashes) != len(frames):
+        return frames
+    bits = _HASH_W * _HASH_H
+    kept = [frames[0]]
+    last_hash, last_t = hashes[0], frames[0][0]
+    for (t, path), h in zip(frames[1:], hashes[1:]):
+        changed = bin(h ^ last_hash).count("1") / bits > _HASH_THRESHOLD
+        if changed or t - last_t >= _HASH_MAX_GAP:
+            kept.append((t, path))
+            last_hash, last_t = h, t
+    if kept[-1] is not frames[-1]:
+        kept.append(frames[-1])  # final state (caption gone at the end)
+    return kept
 
 
 def _vision_batch(frames: list[tuple[float, Path]], glossary: str,
                   model: str, api_key: str) -> list[dict]:
     """One Gemini vision call over a batch of timestamped frames."""
     prompt = (
-        "下面是视频每1/3秒抽的画面帧，每帧前标了时间 t=秒。视频本身带韩文字幕，"
+        "下面是视频画面帧（本地已按字幕区域去重，只剩字幕可能变化的帧），"
+        "每帧前标了时间 t=秒。视频本身带韩文字幕，"
         "请逐帧报告：只认画面里的字幕行（底部/顶部字幕条里的韩语台词），忽略招牌、"
         "水印、界面按钮和纯人名标签。每一帧都要报一条，包括没有字幕的帧（ko填空字符串），"
         "短暂出现一帧的字幕也不能漏。字幕原文照抄韩语，"
@@ -529,11 +587,14 @@ def _vision_batch(frames: list[tuple[float, Path]], glossary: str,
 
 
 def _merge_caption_rows(rows: list[dict], duration: float) -> list[Segment]:
-    """Per-frame caption rows -> segments that follow the screen exactly.
+    """Caption rows -> segments that follow the screen exactly.
 
-    Consecutive frames with the same caption merge; a segment ends at
-    the first frame where the caption changed or disappeared (never
-    earlier), or at the video end. One-frame captions are kept.
+    Rows are sparse after local dedup (only change/heartbeat frames),
+    so consecutive rows with the same caption merge however far apart:
+    a disappearance in between would itself be a change frame with an
+    empty row. A segment ends at the first row where the caption
+    changed or disappeared (never earlier), or at the video end.
+    One-frame captions are kept.
     """
     by_t: dict[float, str] = {}
     for row in rows:
@@ -553,8 +614,7 @@ def _merge_caption_rows(rows: list[dict], duration: float) -> list[Segment]:
     for t in times:
         ko = by_t[t]
         same = (run_start is not None and ko
-                and re.sub(r"\s+", "", ko) == re.sub(r"\s+", "", run_ko)
-                and prev_t is not None and t - prev_t <= interval * 2.5)
+                and re.sub(r"\s+", "", ko) == re.sub(r"\s+", "", run_ko))
         if same:
             prev_t = t
             continue
@@ -565,8 +625,8 @@ def _merge_caption_rows(rows: list[dict], duration: float) -> list[Segment]:
             run_start, run_ko = t, ko
         prev_t = t
     if run_start is not None:
-        end = min(duration, (prev_t or run_start) + interval) \
-            if duration else (prev_t or run_start) + interval
+        # No disappearance row followed, so it stayed up to the end.
+        end = duration if duration else (prev_t or run_start) + interval
         segs.append(Segment(round(run_start, 2),
                             round(max(end, run_start + interval), 2), run_ko))
     return [s for s in segs if s.end > s.start and s.ko.strip()]
@@ -576,9 +636,10 @@ def transcribe_onscreen(src: str, duration: float,
                         glossary: str = "") -> list[Segment]:
     """Segments from the video's own burned-in Korean captions.
 
-    Extract 3fps frames -> Gemini vision reads caption lines
-    with timestamps -> same Segment shape as listen mode; translation
-    afterwards goes through the normal pipeline in main._process.
+    Extract 3fps frames -> local caption-strip hash dedup (unchanged
+    frames never leave the server) -> Gemini vision reads caption
+    lines with timestamps -> same Segment shape as listen mode;
+    translation afterwards goes through the normal pipeline.
     """
     if config.TRANSCRIBE_PROVIDER == "mock":
         return transcribe_mock(src, duration)
@@ -592,6 +653,11 @@ def transcribe_onscreen(src: str, duration: float,
         attempts.append((config.GEMINI_MODEL, keys[1]))
     with tempfile.TemporaryDirectory(prefix="onscreen-frames-") as tmp:
         frames = _extract_caption_frames(src, tmp)
+        frames = _dedupe_caption_frames(frames, _caption_region_hashes(src))
+        cap = 3600  # safety cap after dedup; thin evenly beyond it
+        if len(frames) > cap:
+            step = len(frames) / cap
+            frames = [frames[int(i * step)] for i in range(cap)]
         rows: list[dict] = []
         batch, overlap = 48, 6  # 16s per request, 2s overlap at seams
         for i in range(0, len(frames), batch - overlap):
