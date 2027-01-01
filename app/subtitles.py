@@ -161,7 +161,9 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
            width: int = 1280, height: int = 720,
            style: str = "outline", font: str = "sans",
            weight: str = "bold", onscreen: list | None = None,
-           custom: dict | None = None) -> str:
+           custom: dict | None = None,
+           pos_x: float | None = None, pos_y: float | None = None,
+           font_ratio: float | None = None) -> str:
     """ASS burn-in, 6 style presets plus free-form custom overrides.
     font_size: small|medium|large or percent 60-200. font: sans|serif.
     weight: normal|bold|extrabold (extrabold = bold + slight horizontal
@@ -173,10 +175,16 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
     the box padding, so box_radius only widens padding here (the web
     preview renders true CSS radius) and text outline does not draw
     separately while a box is on.
-    lang: bilingual/zh burn ONLY the Chinese line -- the Korean stays as
-    the video's own on-screen text, Chinese sits below it near the bottom
-    (position=bottom) or above it at the top (position=top); we never
-    burn a second Korean line. ko burns only the Korean line."""
+    lang: zh burns the Chinese line, ko the Korean line, bilingual burns
+    both (Chinese main, Korean below at 0.75x size) so the export-mode
+    live preview matches the burned result exactly.
+    pos_x/pos_y: subtitle-block centre as percent (0-100) of frame
+    width/height, matching the web preview drag position; rendered as
+    ASS an5 pos(round(pos_x/100*width), round(pos_y/100*height)).
+    Without them, legacy bottom/top margin placement is used.
+    font_ratio: main font size as a fraction of frame height
+    (web preview: font_px = stage_height * font_ratio, with
+    font_ratio = 0.052 * font_size_percent/100); overrides font_size."""
     cust = validate_custom(custom)
     if cust:
         merged = dict(PRESET_CUSTOM.get(style, PRESET_CUSTOM["outline"]))
@@ -186,7 +194,7 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
         if "font_size" in merged:
             font_size = merged.pop("font_size")
         pct = _font_pct(font_size)
-        zh_px = max(14, round(height * BASE_FONT_RATIO * pct / 100))
+        zh_px = max(14, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
         primary = _ass_color(merged["font_color"])
         shadow_px = max(1, round(zh_px * 0.06)) if merged["shadow"] == "on" else 0
         if merged["box"] == "box":
@@ -210,7 +218,7 @@ def to_ass(segs: list[Segment], lang: str = "bilingual",
                   shadow=shadow_px)
     else:
         pct = _font_pct(font_size)
-        zh_px = max(14, round(height * BASE_FONT_RATIO * pct / 100))
+        zh_px = max(14, round(height * (font_ratio if font_ratio else BASE_FONT_RATIO * pct / 100)))
         st = STYLES.get(style, STYLES["outline"])
         if st["border_style"] == 3:
             outline = max(6, round(zh_px * 0.28))
@@ -245,15 +253,26 @@ Style: Default,{font_name},{zh_px},{st['primary']},&H000000FF,{st['outline_col']
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+    ko_px = max(10, round(zh_px * 0.75))
+    pos_tag = ""
+    if pos_x is not None and pos_y is not None:
+        px = round(min(100.0, max(0.0, float(pos_x))) / 100 * width)
+        py = round(min(100.0, max(0.0, float(pos_y))) / 100 * height)
+        pos_tag = f"{{\\an5\\pos({px},{py})}}"
     events = []
     for seg in segs:
-        # bilingual/zh: burn Chinese only, keep original Korean on screen.
-        text = _ass_escape(seg.ko if lang == "ko" else seg.zh)
-        if not text:
+        if lang == "ko":
+            text = _ass_escape(seg.ko)
+        elif lang == "zh":
+            text = _ass_escape(seg.zh)
+        else:  # bilingual: Chinese main + Korean below at 0.75x
+            zh_t, ko_t = _ass_escape(seg.zh), _ass_escape(seg.ko)
+            text = zh_t + (f"\\N{{\\fs{ko_px}}}{ko_t}" if ko_t else "")
+        if not text.strip("\\N{}fs0123456789 "):
             continue
         events.append(
             f"Dialogue: 0,{_ass_ts(seg.start)},{_ass_ts(seg.end)},"
-            f"Default,,0,0,0,,{text}")
+            f"Default,,0,0,0,,{pos_tag}{text}")
     for it in onscreen or []:
         zh = _ass_escape(str(it.get("zh", "")))
         if not zh:

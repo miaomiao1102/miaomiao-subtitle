@@ -2465,7 +2465,59 @@
     #moduleVideo.is-playing-layout .dock-toggle{display:none!important}
     #moduleVideo.is-playing-layout .control-dock .dock-row{display:flex!important;flex-wrap:wrap;gap:8px;margin-bottom:10px}
     #moduleVideo.is-playing-layout .control-dock .dock-row:last-child{margin-bottom:0}
-</style>
+
+    /* ===== 导出模式 / 观看模式双模式（2027-01-02） ===== */
+    .mode-switch{display:flex;gap:6px;background:#fdf0f5;border-radius:999px;padding:5px;box-shadow:0 2px 10px rgba(239,127,168,.14);flex:none}
+    .mode-btn{flex:1;border:none;background:transparent;border-radius:999px;padding:10px 8px;font-size:14.5px;font-weight:600;color:#c05a84;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s}
+    .mode-btn.is-active{background:#ef7fa8;color:#fff;box-shadow:0 4px 14px rgba(239,127,168,.45)}
+    #moduleVideo.mode-export .video-stage,#moduleVideo.mode-export .subtitle-section{display:none!important}
+    #moduleVideo.mode-watch .export-mode{display:none!important}
+    .export-mode{display:flex;flex-direction:column;gap:10px;height:min(80dvh,860px);min-height:520px}
+    #moduleVideo.is-playing-layout .export-mode{flex:1 1 auto;min-height:0;height:auto}
+    #moduleVideo.is-playing-layout.mode-export{display:flex;flex-direction:column}
+    .export-stage-wrap{flex:7 1 0;display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+    .export-stage{position:relative;flex:1 1 auto;min-height:0;background:#14161c;border-radius:20px;overflow:hidden;box-shadow:0 8px 28px rgba(30,35,45,.16)}
+    .export-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+    .export-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:rgba(255,255,255,.75);font-size:14px;text-align:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,#2a2f3a 0%,#14161c 75%)}
+    .export-placeholder .ep-big{font-size:34px}
+    .export-caption{position:absolute;left:50%;top:86%;transform:translate(-50%,-50%);width:max-content;max-width:92%;text-align:center;font-weight:700;line-height:1.35;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:.16em .55em;border-radius:10px;z-index:3;will-change:left,top}
+    .export-caption:active{cursor:grabbing}
+    .export-caption .ec-ko{font-size:.75em;font-weight:600;opacity:.92}
+    .export-drag-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.88);color:#c05a84;font-size:11.5px;font-weight:600;padding:4px 12px;border-radius:999px;pointer-events:none;z-index:4;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+    .export-controls{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:8px 12px;box-shadow:0 2px 10px rgba(30,35,45,.06);flex:none}
+    .export-controls button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;padding:8px 16px;cursor:pointer;font-size:13.5px;flex:none}
+    .export-controls input[type=range]{flex:1;accent-color:#ef7fa8;min-width:0}
+    .export-controls .ec-time{font-size:12px;color:#8c94a3;flex:none;font-variant-numeric:tabular-nums}
+    .export-params{flex:3 1 0;min-height:0;overflow-y:auto;background:#fff;border-radius:20px;padding:14px 16px calc(14px + var(--safe-bottom,0px));box-shadow:0 2px 10px rgba(30,35,45,.06);display:flex;flex-direction:column;gap:12px}
+    .ep-group-label{font-size:12px;font-weight:700;color:#c05a84;letter-spacing:.05em;margin-bottom:7px}
+    .ep-opts{display:flex;gap:6px;flex-wrap:wrap}
+    .ep-opt{border:none;background:#fdf0f5;color:#8a4a66;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 5px rgba(239,127,168,.12)}
+    .ep-opt.is-active{background:#ef7fa8;color:#fff;box-shadow:0 3px 10px rgba(239,127,168,.4)}
+    .ep-row{display:flex;align-items:center;gap:10px;font-size:13px;color:#3c424c}
+    .ep-row .ep-name{flex:none;width:64px;font-weight:600}
+    .ep-row input[type=range]{flex:1;accent-color:#ef7fa8;min-width:0}
+    .ep-row input[type=color]{width:38px;height:30px;border:none;border-radius:9px;background:#fdf0f5;padding:2px;cursor:pointer;flex:none}
+    .ep-row .ep-val{flex:none;width:44px;text-align:right;color:#8c94a3;font-size:12px;font-variant-numeric:tabular-nums}
+    .ep-switch{position:relative;width:44px;height:25px;flex:none}
+    .ep-switch input{opacity:0;width:0;height:0}
+    .ep-switch .ep-track{position:absolute;inset:0;background:#f3d7e3;border-radius:999px;transition:background .18s;cursor:pointer}
+    .ep-switch .ep-track::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .18s}
+    .ep-switch input:checked + .ep-track{background:#ef7fa8}
+    .ep-switch input:checked + .ep-track::after{transform:translateX(19px)}
+    .ep-pos-row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#8c94a3}
+    .ep-pos-row button{border:none;background:#fdf0f5;color:#c05a84;font-weight:700;border-radius:999px;padding:6px 14px;cursor:pointer;font-size:12.5px}
+    .ep-export-btn{border:none;background:#ef7fa8;color:#fff;font-size:16px;font-weight:700;border-radius:999px;padding:15px;cursor:pointer;box-shadow:0 6px 20px rgba(239,127,168,.45);flex:none;margin-top:auto}
+    .ep-export-btn:active{background:#e56a9a}
+    .ep-export-btn:disabled{opacity:.55}
+    .ep-status{font-size:12.5px;color:#8c94a3;text-align:center;min-height:16px}
+    .ep-download-btn{border:none;background:#fdf0f5;color:#c05a84;font-size:15px;font-weight:700;border-radius:999px;padding:13px;cursor:pointer;flex:none}
+    @media (orientation:landscape){
+      .export-mode{flex-direction:row;height:calc(100dvh - 210px);min-height:340px}
+      #moduleVideo.is-playing-layout .export-mode{height:auto}
+      .export-stage-wrap{flex:7 1 0}
+      .export-params{flex:3 1 0;min-width:230px}
+    }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -2516,6 +2568,76 @@
           <span id="uploadStatusText" class="status-note">就绪：支持本地预览与自动降级演示</span>
           <button id="startJobBtn" type="button" class="btn-primary">开始出字</button>
         </div>
+      </section>
+
+      <!-- 导出模式 / 观看模式双模式切换 -->
+      <div class="mode-switch" role="tablist" aria-label="模式切换">
+        <button id="modeExportBtn" type="button" class="mode-btn is-active" role="tab" aria-selected="true">🎬 导出模式</button>
+        <button id="modeWatchBtn" type="button" class="mode-btn" role="tab" aria-selected="false">📖 观看模式</button>
+      </div>
+
+      <!-- 导出模式：真视频实时预览 + 参数面板（竖屏下30% / 横屏右30%） -->
+      <section id="exportMode" class="export-mode" aria-label="导出模式">
+        <div class="export-stage-wrap">
+          <div id="exportStage" class="export-stage">
+            <div id="exportPlaceholder" class="export-placeholder">
+              <div class="ep-big">🎬</div>
+              <div>上传视频、开始出字后<br>在这里实时预览字幕效果</div>
+            </div>
+            <div class="export-drag-hint">按住字幕可拖动位置</div>
+            <div id="exportCaption" class="export-caption">
+              <div class="ec-zh">大家好，谢谢你们今天也来。</div>
+              <div class="ec-ko">안녕하세요, 오늘도 와줘서 고마워요.</div>
+            </div>
+          </div>
+          <div class="export-controls">
+            <button id="epPlayBtn" type="button">▶ 播放</button>
+            <input id="epScrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度" />
+            <span id="epTimeLabel" class="ec-time">00:00 / 00:00</span>
+          </div>
+        </div>
+        <aside class="export-params" aria-label="导出参数">
+          <div>
+            <div class="ep-group-label">字幕语言</div>
+            <div class="ep-opts" id="epLangOpts">
+              <button type="button" class="ep-opt" data-lang="zh">中文</button>
+              <button type="button" class="ep-opt is-active" data-lang="bilingual">双语</button>
+              <button type="button" class="ep-opt" data-lang="ko">原文</button>
+            </div>
+          </div>
+          <div>
+            <div class="ep-group-label">预设样式</div>
+            <div class="ep-opts" id="epPresetOpts">
+              <button type="button" class="ep-opt is-active" data-preset="outline">描边字</button>
+              <button type="button" class="ep-opt" data-preset="white_box">白底黑字</button>
+              <button type="button" class="ep-opt" data-preset="black_box">黑底白字</button>
+              <button type="button" class="ep-opt" data-preset="pink_box">粉底深粉字</button>
+              <button type="button" class="ep-opt" data-preset="yellow_text">黄字描边</button>
+              <button type="button" class="ep-opt" data-preset="cyan_glass">青蓝玻璃</button>
+            </div>
+          </div>
+          <div class="ep-row"><span class="ep-name">字号</span>
+            <input id="epFontSize" type="range" min="60" max="200" step="5" value="100" aria-label="字号" />
+            <span class="ep-val" id="epFontSizeVal">100%</span></div>
+          <div class="ep-row"><span class="ep-name">文字颜色</span>
+            <input id="epFontColor" type="color" value="#ffffff" aria-label="文字颜色" />
+            <span class="ep-name" style="width:auto">描边颜色</span>
+            <input id="epOutlineColor" type="color" value="#000000" aria-label="描边颜色" /></div>
+          <div class="ep-row"><span class="ep-name">描边粗细</span>
+            <input id="epOutlineWidth" type="range" min="0" max="6" step="0.5" value="3" aria-label="描边粗细" />
+            <span class="ep-val" id="epOutlineWidthVal">3</span></div>
+          <div class="ep-row"><span class="ep-name">背景底条</span>
+            <label class="ep-switch"><input id="epBoxToggle" type="checkbox" /><span class="ep-track"></span></label>
+            <input id="epBoxColor" type="color" value="#000000" aria-label="底条颜色" /></div>
+          <div class="ep-row"><span class="ep-name">底条透明度</span>
+            <input id="epBoxOpacity" type="range" min="0" max="100" step="5" value="60" aria-label="底条不透明度" />
+            <span class="ep-val" id="epBoxOpacityVal">60%</span></div>
+          <div class="ep-pos-row"><span id="epPosLabel">字幕位置：横 50% · 纵 86%</span>
+            <button id="epPosResetBtn" type="button">回到底部居中</button></div>
+          <div class="ep-status" id="epStatus"></div>
+          <button id="epExportBtn" type="button" class="ep-export-btn">🎬 导出字幕视频</button>
+          <button id="epDownloadBtn" type="button" class="ep-download-btn is-hidden">⬇ 下载导出的视频</button>
+        </aside>
       </section>
 
       <!-- 4 步处理进度卡 -->
@@ -3072,6 +3194,7 @@
          ========================================================= */
       const $ = (id) => document.getElementById(id);
 
+      window.__mmState = state;
       const dom = {
         tabs: document.querySelectorAll(".capsule-tab"),
         apiHealthBadge: $("apiHealthBadge"),
@@ -3484,6 +3607,7 @@
         { en:"Red Velvet", zh:"毛", ko:"레드벨벳", fandom:"ReVeluv", members:["裴珠泫|배주현|IRENE","姜涩琪|강슬기|SEULGI","孙承完|손승완|WENDY","朴秀荣|박수영|JOY","金艺琳|김예림|YERI"] }
       ];
       const selectedGroupNames = new Set();
+      window.__mmGroups = selectedGroupNames;
 
       function groupGlossaryText(group) {
         const parts = [group.en, group.ko, group.fandom].filter(Boolean);
@@ -3498,6 +3622,7 @@
         if (manual) parts.push(manual);
         return parts.join(", ");
       }
+      window.__mmRenderGroups = renderSelectedGroups;
       function renderSelectedGroups() {
         dom.selectedGroups.innerHTML = [...selectedGroupNames].map((name) =>
           `<span class="group-tag">${escapeHtml(name)}<button type="button" data-remove-group="${escapeHtml(name)}" aria-label="移除 ${escapeHtml(name)}">×</button></span>`
@@ -4028,6 +4153,9 @@
         yellow_text:{ box:"none", box_color:"#000000", box_opacity:60, box_radius:8, font_color:"#ffe600", outline:"on", outline_color:"#000000", outline_width:3, shadow:"on" }
       };
       const customState = { ...EXPORT_PRESETS.outline };
+      window.__mmExportOpts = exportOpts;
+      window.__mmCustomState = customState;
+      window.__mmPresets = EXPORT_PRESETS;
       const $id = (id) => document.getElementById(id);
       function syncCustomUI() {
         $id("customBoxToggle").checked = customState.box === "box";
@@ -4134,6 +4262,7 @@
       syncCustomUI();
       updateExportPreview();
 
+      window.__mmSyncExportUI = () => { syncCustomUI(); updateExportPreview(); };
       const MOCK_ONSCREEN = [
         { start:0, end:4.8, x:0.06, y:0.08, w:0.34, h:0.07, ko:"[mock] 오늘의 미션", zh:"" },
         { start:5.4, end:10.2, x:0.58, y:0.78, w:0.36, h:0.07, ko:"[mock] 자막: 하오의 하루", zh:"" }
@@ -4610,5 +4739,289 @@
     (function(){var s=document.getElementById('liveCaptionStack'),b=document.getElementById('liveModeToggleBtn');if(!s||!b)return;try{if(localStorage.getItem('liveCaptionMode')==='one'){s.classList.add('show-one');b.textContent='只看当前句';}}catch(e){}b.addEventListener('click',function(ev){ev.stopPropagation();var one=s.classList.toggle('show-one');b.textContent=one?'只看当前句':'看两句';try{localStorage.setItem('liveCaptionMode',one?'one':'two');}catch(e){}});})();
 </script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
+<script>
+/* ===== 导出模式 / 观看模式 + 词表记忆（2027-01-02，独立模块） =====
+   所见即所得换算（与后端 app/subtitles.py to_ass 对齐）：
+   - 位置：pos_x/pos_y 为字幕块中心相对视频画面的百分比(0-100)。
+     预览 left/top 用同一百分比 + translate(-50%,-50%)；
+     后端 ASS 用 \an5\pos(round(pos_x/100*PlayResX), round(pos_y/100*PlayResY))。
+   - 字号：font_ratio = 0.052 * 字号百分比/100（相对视频高度）。
+     预览 font-size = 舞台高 * font_ratio；后端 Fontsize = round(视频高 * font_ratio)。
+   - 原文行字号 = 主行 0.75 倍（预览 .ec-ko 0.75em / 后端 \fs 主字号*0.75）。
+   - 描边：后端 Outline = round(outline_width * 视频高/720 * 1.5)；
+     预览 text-stroke = outline_width * 舞台高/720 px（描边一半在字内，视觉近似）。
+   - 底条：后端 BorderStyle=3，padding = max(4, 主字号*0.18 + box_radius*0.6)；
+     预览 padding .16em .55em 近似。ASS 底条无真圆角，预览圆角仅示意。
+   - 画幅固定 original（不裁切），保证预览画面=导出画面。 */
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const moduleVideo = $("moduleVideo"), stage = $("exportStage"),
+        caption = $("exportCaption"), video = $("videoPlayer"),
+        playerFrame = $("playerFrame"), placeholder = $("exportPlaceholder");
+  if (!moduleVideo || !stage || !caption || !video) return;
+  const state = () => window.__mmState || {};
+  const BASE_FONT_RATIO = 0.052;
+
+  /* ---------- 词表记忆：团名 + 手动补充词 ---------- */
+  const LS_GROUPS = "miaomiao.glossaryGroups", LS_MANUAL = "miaomiao.glossaryManual";
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_GROUPS) || "[]");
+    if (window.__mmGroups && Array.isArray(saved)) {
+      saved.forEach((n) => window.__mmGroups.add(n));
+      if (saved.length && window.__mmRenderGroups) window.__mmRenderGroups();
+    }
+    const manual = localStorage.getItem(LS_MANUAL);
+    if (manual && $("glossaryInput")) $("glossaryInput").value = manual;
+  } catch (_) {}
+  const saveGroups = () => {
+    try { localStorage.setItem(LS_GROUPS, JSON.stringify([...(window.__mmGroups || [])])); } catch (_) {}
+  };
+  if ($("selectedGroups")) new MutationObserver(saveGroups)
+    .observe($("selectedGroups"), { childList: true });
+  if ($("glossaryInput")) $("glossaryInput").addEventListener("input", (e) => {
+    try { localStorage.setItem(LS_MANUAL, e.target.value); } catch (_) {}
+  });
+
+  /* ---------- 导出参数状态 ---------- */
+  const ep = {
+    lang: "bilingual", style: "outline", font_size: 100,
+    pos_x: 50, pos_y: 86,
+    box: "none", box_color: "#000000", box_opacity: 60, box_radius: 8,
+    font_color: "#ffffff", outline: "on", outline_color: "#000000",
+    outline_width: 3, shadow: "on"
+  };
+  const hexRgba = (hex, pct) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${pct / 100})`;
+  };
+  function applyPreview() {
+    const h = stage.clientHeight || 360;
+    const fontPx = Math.max(11, h * BASE_FONT_RATIO * ep.font_size / 100);
+    caption.style.left = ep.pos_x + "%";
+    caption.style.top = ep.pos_y + "%";
+    caption.style.fontSize = fontPx + "px";
+    caption.style.color = ep.font_color;
+    caption.style.background = ep.box === "box"
+      ? hexRgba(ep.box_color, ep.box_opacity) : "transparent";
+    const stroke = ep.outline === "on" && ep.outline_width > 0
+      ? ep.outline_width * h / 720 : 0;
+    caption.style.webkitTextStroke = stroke ? `${stroke}px ${ep.outline_color}` : "";
+    caption.style.paintOrder = "stroke fill";
+    caption.style.textShadow = ep.shadow === "on"
+      ? "0.06em 0.08em 0.12em rgba(0,0,0,.55)" : "none";
+    caption.querySelector(".ec-zh").style.display = ep.lang === "ko" ? "none" : "";
+    caption.querySelector(".ec-ko").style.display = ep.lang === "zh" ? "none" : "";
+    $("epPosLabel").textContent =
+      `字幕位置：横 ${Math.round(ep.pos_x)}% · 纵 ${Math.round(ep.pos_y)}%`;
+  }
+  function syncToExportOpts() {
+    const opts = window.__mmExportOpts, cust = window.__mmCustomState;
+    if (!opts || !cust) return;
+    Object.assign(cust, {
+      box: ep.box, box_color: ep.box_color, box_opacity: ep.box_opacity,
+      box_radius: ep.box_radius, font_color: ep.font_color,
+      outline: ep.outline, outline_color: ep.outline_color,
+      outline_width: ep.outline_width, shadow: ep.shadow
+    });
+    opts.lang = ep.lang; opts.style = ep.style;
+    opts.font_size = ep.font_size; opts.aspect = "original";
+    opts.position = ep.pos_y < 50 ? "top" : "bottom";
+    opts.pos_x = Math.round(ep.pos_x * 10) / 10;
+    opts.pos_y = Math.round(ep.pos_y * 10) / 10;
+    opts.font_ratio = BASE_FONT_RATIO * ep.font_size / 100;
+    opts.custom = { ...cust, font: opts.font, weight: opts.weight,
+                    font_size: ep.font_size };
+    if (window.__mmSyncExportUI) window.__mmSyncExportUI();
+  }
+
+  /* ---------- 模式切换：视频元素在两模式间搬家，共用同一视频/字幕 ---------- */
+  let mode = "export";
+  function setMode(next) {
+    mode = next;
+    moduleVideo.classList.toggle("mode-export", next === "export");
+    moduleVideo.classList.toggle("mode-watch", next === "watch");
+    $("modeExportBtn").classList.toggle("is-active", next === "export");
+    $("modeWatchBtn").classList.toggle("is-active", next === "watch");
+    $("modeExportBtn").setAttribute("aria-selected", String(next === "export"));
+    $("modeWatchBtn").setAttribute("aria-selected", String(next === "watch"));
+    const t = video.currentTime, wasPaused = video.paused;
+    if (next === "export") stage.insertBefore(video, caption);
+    else playerFrame.insertBefore(video, playerFrame.firstChild);
+    if (video.src && Math.abs(video.currentTime - t) > 0.3) video.currentTime = t;
+    if (video.src && !wasPaused) video.play().catch(() => {});
+    applyPreview();
+  }
+  $("modeExportBtn").addEventListener("click", () => setMode("export"));
+  $("modeWatchBtn").addEventListener("click", () => setMode("watch"));
+
+  /* ---------- 字幕拖动（pointer events + rAF 跟手） ---------- */
+  let drag = null, dragRaf = 0;
+  caption.addEventListener("pointerdown", (e) => {
+    const r = stage.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left - ep.pos_x / 100 * r.width,
+             dy: e.clientY - r.top - ep.pos_y / 100 * r.height, r };
+    caption.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  caption.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const { r } = drag;
+    ep.pos_x = Math.min(95, Math.max(5, (e.clientX - r.left - drag.dx) / r.width * 100));
+    ep.pos_y = Math.min(96, Math.max(4, (e.clientY - r.top - drag.dy) / r.height * 100));
+    if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; applyPreview(); });
+  });
+  const endDrag = () => { drag = null; syncToExportOpts(); };
+  caption.addEventListener("pointerup", endDrag);
+  caption.addEventListener("pointercancel", endDrag);
+  $("epPosResetBtn").addEventListener("click", () => {
+    ep.pos_x = 50; ep.pos_y = 86; applyPreview(); syncToExportOpts();
+  });
+
+  /* ---------- 参数面板 ---------- */
+  const bindOpts = (boxId, attr, fn) => {
+    $(boxId).addEventListener("click", (e) => {
+      const btn = e.target.closest(".ep-opt"); if (!btn) return;
+      $(boxId).querySelectorAll(".ep-opt")
+        .forEach((b) => b.classList.toggle("is-active", b === btn));
+      fn(btn.dataset[attr]); applyPreview(); syncToExportOpts();
+    });
+  };
+  bindOpts("epLangOpts", "lang", (v) => { ep.lang = v; });
+  bindOpts("epPresetOpts", "preset", (name) => {
+    const preset = (window.__mmPresets || {})[name];
+    if (preset) Object.assign(ep, preset);
+    ep.style = name;
+    $("epFontColor").value = ep.font_color;
+    $("epOutlineColor").value = ep.outline_color;
+    $("epOutlineWidth").value = ep.outline_width;
+    $("epOutlineWidthVal").textContent = ep.outline_width;
+    $("epBoxToggle").checked = ep.box === "box";
+    $("epBoxColor").value = ep.box_color;
+    $("epBoxOpacity").value = ep.box_opacity;
+    $("epBoxOpacityVal").textContent = ep.box_opacity + "%";
+  });
+  const bindRange = (id, valId, suffix, fn) => {
+    $(id).addEventListener("input", (e) => {
+      fn(Number(e.target.value));
+      $(valId).textContent = e.target.value + suffix;
+      applyPreview(); syncToExportOpts();
+    });
+  };
+  bindRange("epFontSize", "epFontSizeVal", "%", (v) => { ep.font_size = v; });
+  bindRange("epOutlineWidth", "epOutlineWidthVal", "", (v) => {
+    ep.outline_width = v; ep.outline = v > 0 ? "on" : "off";
+  });
+  bindRange("epBoxOpacity", "epBoxOpacityVal", "%", (v) => { ep.box_opacity = v; });
+  [["epFontColor", "font_color"], ["epOutlineColor", "outline_color"],
+   ["epBoxColor", "box_color"]].forEach(([id, key]) => {
+    $(id).addEventListener("input", (e) => {
+      ep[key] = e.target.value; applyPreview(); syncToExportOpts();
+    });
+  });
+  $("epBoxToggle").addEventListener("change", (e) => {
+    ep.box = e.target.checked ? "box" : "none";
+    applyPreview(); syncToExportOpts();
+  });
+
+  /* ---------- 播放控制 + 当前句跟随 ---------- */
+  const fmt = (s) => {
+    s = Math.max(0, Math.floor(s || 0));
+    return String(Math.floor(s / 60)).padStart(2, "0") + ":" +
+           String(s % 60).padStart(2, "0");
+  };
+  const hasVideo = () => Boolean(state().videoObjectUrl);
+  const curTime = () => hasVideo() ? video.currentTime
+                                   : (state().mockPlayer || {}).currentTime || 0;
+  const duration = () => hasVideo() ? (video.duration || 0)
+                                    : (state().mockPlayer || {}).duration || 0;
+  $("epPlayBtn").addEventListener("click", () => {
+    if (hasVideo()) {
+      if (video.paused) video.play().catch(() => {}); else video.pause();
+    } else if (state().mockPlayer) {
+      state().mockPlayer.playing = !state().mockPlayer.playing;
+      state().mockPlayer.lastFrameTs = performance.now();
+    }
+  });
+  let scrubbing = false;
+  $("epScrubber").addEventListener("input", (e) => {
+    scrubbing = true;
+    const target = Number(e.target.value) / 1000 * duration();
+    if (hasVideo()) video.currentTime = target;
+    else if (state().mockPlayer) state().mockPlayer.currentTime = target;
+  });
+  $("epScrubber").addEventListener("change", () => { scrubbing = false; });
+
+  let lastSegKey = "";
+  function refreshCaption() {
+    if (mode !== "export") return;
+    placeholder.style.display = hasVideo() ? "none" : "";
+    const segs = state().segments || [];
+    const t = curTime();
+    let seg = segs.find((s) => t >= s.start && t < s.end)
+           || [...segs].reverse().find((s) => s.start <= t)
+           || segs[0] || null;
+    const zh = seg ? seg.zh : "大家好，谢谢你们今天也来。";
+    const ko = seg ? seg.ko : "안녕하세요, 오늘도 와줘서 고마워요.";
+    const key = zh + "|" + ko;
+    if (key !== lastSegKey) {
+      lastSegKey = key;
+      caption.querySelector(".ec-zh").textContent = zh;
+      caption.querySelector(".ec-ko").textContent = ko;
+    }
+    const playing = hasVideo() ? !video.paused
+                               : Boolean((state().mockPlayer || {}).playing);
+    $("epPlayBtn").textContent = playing ? "⏸ 暂停" : "▶ 播放";
+    if (!scrubbing && duration() > 0)
+      $("epScrubber").value = String(Math.round(t / duration() * 1000));
+    $("epTimeLabel").textContent = fmt(t) + " / " + fmt(duration());
+    const up = $("uploadStatusText");
+    if (up && !$("epStatus").dataset.locked)
+      $("epStatus").textContent = segs.length ? "" : up.textContent;
+  }
+  /* 舞台贴合视频宽高比：位置百分比 = 画面百分比，无黑边偏差 */
+  function fitStage() {
+    const wrap = stage.parentElement;
+    const availW = wrap.clientWidth, availH = Math.max(120, wrap.clientHeight - 56);
+    const ratio = (video.videoWidth && video.videoHeight)
+      ? video.videoWidth / video.videoHeight
+      : (window.innerWidth > window.innerHeight ? 16 / 9 : 9 / 16);
+    let w = availW, h = w / ratio;
+    if (h > availH) { h = availH; w = h * ratio; }
+    stage.style.width = Math.round(w) + "px";
+    stage.style.height = Math.round(h) + "px";
+    stage.style.margin = "0 auto";
+    applyPreview();
+  }
+  video.addEventListener("loadedmetadata", fitStage);
+  setInterval(refreshCaption, 180);
+  window.addEventListener("resize", fitStage);
+  if (window.ResizeObserver) new ResizeObserver(fitStage).observe(stage.parentElement);
+
+  /* ---------- 导出：同步参数后走现有导出 API 流程 ---------- */
+  $("epExportBtn").addEventListener("click", () => {
+    if (!(state().segments || []).length) {
+      $("epStatus").textContent = "先上传视频、开始出字，生成字幕后再导出";
+      return;
+    }
+    syncToExportOpts();
+    $("epStatus").dataset.locked = "1";
+    $("epDownloadBtn").classList.add("is-hidden");
+    $("exportConfirmBtn").click();
+  });
+  if ($("exportStatus")) new MutationObserver(() => {
+    const txt = $("exportStatus").textContent;
+    if (txt) $("epStatus").textContent = txt;
+    if (!$("exportDownloadBtn").classList.contains("is-hidden"))
+      $("epDownloadBtn").classList.remove("is-hidden");
+  }).observe($("exportStatus"), { childList: true, characterData: true, subtree: true });
+  $("epDownloadBtn").addEventListener("click", () => $("exportDownloadBtn").click());
+
+  setMode("export");
+  fitStage();
+  syncToExportOpts();
+  refreshCaption();
+})();
+</script>
 </body>
 </html>

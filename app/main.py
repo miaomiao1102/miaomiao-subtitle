@@ -287,6 +287,11 @@ class ExportRequest(BaseModel):
     outline_color: str | None = None     # #RRGGBB
     outline_width: float | None = None   # 0-6
     shadow: str | None = None            # on | off
+    # Export-mode live preview (WYSIWYG): subtitle centre percent of
+    # frame + font size as fraction of frame height.
+    pos_x: float | None = None           # 0-100
+    pos_y: float | None = None           # 0-100
+    font_ratio: float | None = None      # e.g. 0.052 at 100%
 
 
 def _probe_video(path: Path) -> tuple[int, int]:
@@ -339,7 +344,9 @@ def _run_export(job_id: str, req: ExportRequest):
                                    (req.onscreen if req.onscreen is not None
                                     else job.get("onscreen"))
                                    if req.include_onscreen else None,
-                                   custom=req.custom),
+                                   custom=req.custom,
+                                   pos_x=req.pos_x, pos_y=req.pos_y,
+                                   font_ratio=req.font_ratio),
                             encoding="utf-8")
         ass_esc = str(ass_path).replace("\\", "/").replace(":", "\\:")
         vf += f",ass='{ass_esc}'"
@@ -392,6 +399,11 @@ def export_video(job_id: str, req: ExportRequest,
                            ("weight", {"normal", "bold", "extrabold"})):
         if getattr(req, field) not in allowed:
             raise HTTPException(400, f"invalid {field}: {getattr(req, field)}")
+    for field, lo, hi in (("pos_x", 0, 100), ("pos_y", 0, 100),
+                          ("font_ratio", 0.02, 0.12)):
+        v = getattr(req, field)
+        if v is not None and not lo <= v <= hi:
+            raise HTTPException(400, f"invalid {field}: {v} ({lo}-{hi})")
     fs = req.font_size
     if isinstance(fs, (int, float)):
         if not 60 <= fs <= 200:
@@ -412,6 +424,8 @@ def export_video(job_id: str, req: ExportRequest,
     _set_export(job_id, status="queued", progress=0, error=None,
                 lang=req.lang, font_size=req.font_size,
                 position=req.position, aspect=req.aspect, style=req.style,
+                pos_x=req.pos_x, pos_y=req.pos_y,
+                font_ratio=req.font_ratio,
                 font=req.font, weight=req.weight, custom=req.custom,
                 started_at=time.time())
     threading.Thread(target=_run_export, args=(job_id, req),
