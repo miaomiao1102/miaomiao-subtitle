@@ -739,7 +739,7 @@ def _refine_prompt(segs: list[Segment], start: int, end: int,
     ]
     if glossary.strip():
         lines.append(
-            "词表（团名/成员名/粉丝用语，译名必须统一，听写有误时按词表纠正）："
+            "词表（团名/成员名/粉丝名都是专有名词，译名必须统一；听写常把名字听错，原文里与词表名字发音相近的词一律按词表名字译，例如成员名 장하오 被听成 하와 时译「章昊」不要音译，粉丝名 앤클로 译 ANDCLO）："
             + glossary.strip()[:4000])
     before = segs[max(0, start - 2):start]
     after = segs[end:end + 2]
