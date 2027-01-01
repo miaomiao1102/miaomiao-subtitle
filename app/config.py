@@ -18,7 +18,7 @@ GOOGLE_TRANSLATE_API_KEY = os.getenv("GOOGLE_TRANSLATE_API_KEY", "")
 SOURCE_LANGUAGE = os.getenv("SOURCE_LANGUAGE", "ko-KR")
 ALTERNATIVE_LANGUAGES = [
     x.strip() for x in os.getenv(
-        "ALTERNATIVE_LANGUAGES", "ja-JP,en-US,th-TH").split(",") if x.strip()
+        "ALTERNATIVE_LANGUAGES", "zh-CN,ja-JP,en-US").split(",") if x.strip()
 ]
 QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
 QWEN_BASE_URL = os.getenv("QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
@@ -29,6 +29,7 @@ WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 # On-screen OCR: auto (tesseract kor if installed, else mock) | tesseract | mock
 OCR_PROVIDER = os.getenv("OCR_PROVIDER", "auto").lower()
 
+SPEECH_MODEL = os.getenv("SPEECH_MODEL", "video")
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
 MAX_DURATION_SEC = int(os.getenv("MAX_DURATION_SEC", "3600"))  # 1 hour
 # Invite code gate: empty = no check (local dev); set in production.

@@ -100,6 +100,8 @@ def _recognize_chunk(audio_path: str, offset: float, chunk_dur: float) -> list[S
             "alternativeLanguageCodes": alt_langs,
             "enableWordTimeOffsets": True,
             "enableAutomaticPunctuation": True,
+            "model": config.SPEECH_MODEL,
+            "useEnhanced": True,
         },
         "audio": {"content": audio_b64},
     }
