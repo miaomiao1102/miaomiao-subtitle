@@ -649,7 +649,7 @@ def _suspicious_spans(duration: float,
 
 
 def _fill_gaps(audio_path: str, duration: float, segs: list[Segment],
-               phrases: list[str]) -> list[Segment]:
+               phrases: list[str], on_progress=None) -> list[Segment]:
     """补漏：>3 秒空白段、和被拉长的稀疏句（长时长少字，里面藏着
     小声人声），切出来放大音量、所有模型都重听一遍取文字最多的，
     把漏掉的句子补回来。"""
@@ -666,6 +666,8 @@ def _fill_gaps(audio_path: str, duration: float, segs: list[Segment],
     replace_idx: set[int] = set()
     with tempfile.TemporaryDirectory(prefix="stt-gaps-") as tmp:
         for idx, (gap_start, gap_end, repl) in enumerate(spans):
+            if on_progress:
+                on_progress(idx, len(spans))
             pad_start = max(0.0, gap_start - 1.0)
             slice_dur = min(duration, gap_end + 1.0) - pad_start
             slice_path = str(Path(tmp) / f"gap-{idx:04d}.wav")
@@ -708,7 +710,7 @@ def _fill_gaps(audio_path: str, duration: float, segs: list[Segment],
 
 
 def transcribe_google(audio_path: str, duration: float,
-                      glossary: str = "") -> list[Segment]:
+                      glossary: str = "", on_progress=None) -> list[Segment]:
     """Google Cloud Speech-to-Text, chunked for long audio.
 
     Sync recognize caps at ~1 minute. Audio is sliced into 50s chunks
@@ -721,14 +723,31 @@ def transcribe_google(audio_path: str, duration: float,
     """
     phrases = _glossary_phrases(glossary)
     chunk_sec, step_sec = 50.0, 45.0
+
+    def _report(frac: float, detail: str):
+        if on_progress:
+            on_progress(min(1.0, max(0.0, frac)), detail)
+
+    def _gap_progress(done: int, total: int):
+        _report(0.75 + 0.25 * done / max(total, 1),
+                f"补听小声人声 {done}/{total} 段")
+
     if duration <= chunk_sec:
+        _report(0.05, "韩语听写中")
         segs = _recognize_chunk_any(audio_path, 0.0, duration, phrases)
-        segs = _fill_gaps(audio_path, duration, segs, phrases)
+        _report(0.75, "听写完成，检查漏句")
+        segs = _fill_gaps(audio_path, duration, segs, phrases,
+                          on_progress=_gap_progress)
+        _report(1.0, "听写完成")
         return _merge_tiny(sorted(segs, key=lambda s: s.start))
     segs: list[Segment] = []
+    total_chunks = max(1, int((duration - chunk_sec + step_sec - 1)
+                              // step_sec) + 1) if duration > chunk_sec else 1
     with tempfile.TemporaryDirectory(prefix="stt-chunks-") as tmp:
         offset, idx = 0.0, 0
         while offset < duration:
+            _report(0.75 * idx / total_chunks,
+                    f"韩语听写 {idx + 1}/{total_chunks} 段")
             chunk_path = str(Path(tmp) / f"chunk-{idx:04d}.wav")
             this_dur = min(chunk_sec, duration - offset)
             if not _extract_slice(audio_path, offset, this_dur, chunk_path):
@@ -740,11 +759,16 @@ def transcribe_google(audio_path: str, duration: float,
                     segs, chunk_segs, offset, offset + (chunk_sec - step_sec))
             segs.extend(chunk_segs)
             segs = _dedupe_overlap(segs)
+            _report(0.75 * (idx + 1) / total_chunks,
+                    f"韩语听写 {idx + 1}/{total_chunks} 段")
             if offset + chunk_sec >= duration:
                 break
             offset += step_sec
             idx += 1
-    segs = _fill_gaps(audio_path, duration, segs, phrases)
+    _report(0.75, "听写完成，检查漏句")
+    segs = _fill_gaps(audio_path, duration, segs, phrases,
+                      on_progress=_gap_progress)
+    _report(1.0, "听写完成")
     return _merge_tiny(sorted(segs, key=lambda s: s.start))
 
 
@@ -767,10 +791,11 @@ def transcribe_whisper(audio_path: str, duration: float) -> list[Segment]:
 
 
 def transcribe(audio_path: str, duration: float,
-               glossary: str = "") -> list[Segment]:
+               glossary: str = "", on_progress=None) -> list[Segment]:
     provider = config.TRANSCRIBE_PROVIDER
     if provider == "google":
-        return transcribe_google(audio_path, duration, glossary)
+        return transcribe_google(audio_path, duration, glossary,
+                                 on_progress=on_progress)
     if provider == "whisper":
         return transcribe_whisper(audio_path, duration)
     return transcribe_mock(audio_path, duration)

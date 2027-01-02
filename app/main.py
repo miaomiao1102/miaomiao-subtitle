@@ -119,18 +119,20 @@ def _extract_audio(src: Path, dst: Path):
 
 def _process(job_id: str, src: Path):
     try:
-        _set_job(job_id, status="processing", progress=10, stage="probe")
+        _set_job(job_id, status="processing", progress=5, stage="probe",
+                 progress_detail="读取视频")
         duration = _probe_duration(src)
         if duration > config.MAX_DURATION_SEC:
             raise RuntimeError(
                 f"video too long: {duration:.0f}s > limit {config.MAX_DURATION_SEC}s")
-        _set_job(job_id, duration_sec=round(duration, 2), progress=25,
-                 stage="probe")
+        _set_job(job_id, duration_sec=round(duration, 2), progress=10,
+                 stage="probe", progress_detail="读取视频")
         glossary = _jobs.get(job_id, {}).get("glossary", "")
         source_mode = _jobs.get(job_id, {}).get("source_mode", "listen")
         if source_mode == "onscreen":
             # 画面字幕: 抽帧认字（本地 OCR 装了用本地，否则 Gemini 视觉），不提取音频。
-            _set_job(job_id, progress=45, stage="onscreen_ocr",
+            _set_job(job_id, progress=20, stage="onscreen_ocr",
+                     progress_detail="提取画面认字",
                      transcribe_provider=adapters.onscreen_ocr_available(),
                      source_mode_effective="onscreen")
             segs = adapters.transcribe_onscreen(
@@ -141,20 +143,31 @@ def _process(job_id: str, src: Path):
                      transcribe_provider=adapters.last_onscreen_provider)
         else:
             audio = config.OUTPUT_DIR / f"{job_id}.wav"
-            _set_job(job_id, progress=30, stage="extract_audio")
+            _set_job(job_id, progress=15, stage="extract_audio",
+                     progress_detail="提取音频")
             _extract_audio(src, audio)
-            _set_job(job_id, progress=45, stage="transcribe",
+            _set_job(job_id, progress=20, stage="transcribe",
+                     progress_detail="韩语听写中",
                      transcribe_provider=config.TRANSCRIBE_PROVIDER,
                      source_mode_effective="listen")
+
+            def _stt_progress(frac, detail):
+                # 听写占 20%->70%，按段数/补听段数真实推进，
+                # 不再整段卡在固定百分比。
+                _set_job(job_id, progress=20 + int(50 * frac),
+                         stage="transcribe", progress_detail=detail)
+
             # Glossary feeds Chirp adaptation too (names/fandom), not
             # only the translation prompt.
-            segs = adapters.transcribe(str(audio), duration, glossary)
+            segs = adapters.transcribe(str(audio), duration, glossary,
+                                       on_progress=_stt_progress)
 
         mode = _jobs.get(job_id, {}).get("translate_mode", "mt")
         ai_provider = adapters.resolve_ai_provider(
             _jobs.get(job_id, {}).get("ai_provider", "gemini"))
         if mode == "ai" and ai_provider:
             _set_job(job_id, progress=70, stage="translate",
+                     progress_detail="AI翻译中",
                      translate_provider=f"{ai_provider}-ai",
                      ai_provider_effective=ai_provider,
                      refine_model=(config.QWEN_MODEL if ai_provider == "qwen"
@@ -162,6 +175,7 @@ def _process(job_id: str, src: Path):
                      translate_mode_effective="ai")
             def _ai_progress(done, total):
                 _set_job(job_id, progress=70 + int(27 * done / max(total, 1)),
+                         progress_detail=f"AI翻译 {done}/{total} 句",
                          segments=[asdict(s) for s in segs])
             try:
                 n = adapters.ai_translate(segs, glossary,
@@ -174,6 +188,7 @@ def _process(job_id: str, src: Path):
         else:
             # mt mode, or ai requested but no key: machine translation.
             _set_job(job_id, progress=70, stage="translate",
+                     progress_detail="机翻中",
                      translate_provider=config.TRANSLATE_PROVIDER,
                      translate_mode_effective="mt")
             segs = adapters.translate(segs)
@@ -182,6 +197,7 @@ def _process(job_id: str, src: Path):
         (config.OUTPUT_DIR / f"{job_id}.json").write_text(
             json.dumps(seg_dicts, ensure_ascii=False, indent=2))
         _set_job(job_id, status="done", progress=100, stage="done",
+                 progress_detail="出字完成",
                  segments=seg_dicts, finished_at=time.time())
         threading.Thread(target=_run_onscreen, args=(job_id,),
                          daemon=True).start()

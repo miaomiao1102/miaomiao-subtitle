@@ -2534,6 +2534,28 @@
     .app-shell{padding-bottom:calc(92px + var(--safe-bottom,0px))}
     .mm-export-top{position:fixed;top:10px;right:58px;z-index:61;border:none;background:#ef7fa8;color:#fff;font-weight:700;font-size:13px;padding:9px 16px;border-radius:999px;box-shadow:0 3px 12px rgba(239,127,168,.45);cursor:pointer;display:none}
     body.mm-watch-open .mm-export-top{display:block}
+    /* 字幕预览顶部工具：一键去句号 / 一键替换词 */
+    .mm-watch-tools{position:fixed;top:calc(10px + var(--safe-top,0px));left:58px;z-index:61;display:none;gap:6px}
+    body.mm-watch-open .mm-watch-tools{display:flex}
+    .mm-watch-tools button{border:none;background:#fff;color:#c4527d;font-weight:700;font-size:12.5px;padding:9px 11px;border-radius:999px;box-shadow:0 3px 12px rgba(239,127,168,.30),0 1px 4px rgba(30,35,45,.08);cursor:pointer;white-space:nowrap}
+    .mm-replace-mask{position:fixed;inset:0;z-index:120;background:rgba(60,30,45,.35);display:none;align-items:flex-end;justify-content:center}
+    .mm-replace-mask.is-open{display:flex}
+    .mm-replace-sheet{background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + var(--safe-bottom,0px));box-shadow:0 -6px 30px rgba(30,35,45,.18)}
+    .mm-replace-sheet h3{margin:0 0 6px;font-size:16px;color:#333}
+    .mm-replace-sheet p{margin:0 0 12px;font-size:13px;color:#9a7b8a;line-height:1.5}
+    .mm-replace-row{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+    .mm-replace-row input{flex:1;min-width:0;border:1.5px solid #f6d7e3;background:#fff7fa;border-radius:12px;padding:11px 12px;font-size:15px;color:#333;outline:none}
+    .mm-replace-row input:focus{border-color:#ef7fa8}
+    .mm-replace-arrow{color:#d96b95;font-weight:700}
+    .mm-replace-actions{display:flex;gap:10px}
+    .mm-replace-actions button{flex:1;border:none;border-radius:999px;padding:12px;font-size:14px;font-weight:700;cursor:pointer}
+    .mm-replace-cancel{background:#fdf0f5;color:#8a4a66}
+    .mm-replace-go{background:#ef7fa8;color:#fff;box-shadow:0 3px 12px rgba(239,127,168,.45)}
+    .mm-replace-head{display:flex;align-items:center;justify-content:space-between}
+    .mm-replace-add{border:none;background:#fdf0f5;color:#c4527d;width:32px;height:32px;border-radius:50%;font-size:20px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(239,127,168,.30)}
+    .mm-replace-rows{max-height:46dvh;overflow-y:auto}
+    .mm-replace-del{border:none;background:transparent;color:#d9a7bc;font-size:17px;cursor:pointer;padding:2px;flex:none}
+
     .mm-swatches{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
     .mm-swatches::-webkit-scrollbar{display:none}
     .mm-swatch{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 7px rgba(30,35,45,.22);cursor:pointer;padding:0}
@@ -3065,6 +3087,25 @@
   <section id="mmWatchView" class="mm-view" aria-label="字幕预览">
     <button id="mmWatchBackBtn" type="button" class="mm-back" aria-label="返回">‹</button>
     <button id="mmWatchExportBtn" type="button" class="mm-export-top">🎬 导出</button>
+    <div class="mm-watch-tools">
+      <button id="mmStripPeriodBtn" type="button">一键去句号</button>
+      <button id="mmReplaceWordBtn" type="button">一键替换词</button>
+    </div>
+    <div id="mmReplaceMask" class="mm-replace-mask">
+      <div class="mm-replace-sheet" role="dialog" aria-label="一键替换词">
+        <div class="mm-replace-head">
+          <h3>一键替换词</h3>
+          <button id="mmReplaceAdd" type="button" class="mm-replace-add" aria-label="增加一条替换">+</button>
+        </div>
+        <p>把所有字幕里听错的词一次换掉，中文和韩文都换。比如小狗叫妞妞、听成了牛牛，就填 牛牛 → 妞妞。点右上角 + 可以加很多条，一起替换。</p>
+        <div id="mmReplaceRows" class="mm-replace-rows"></div>
+        <div class="mm-replace-actions">
+          <button id="mmReplaceCancel" type="button" class="mm-replace-cancel">取消</button>
+          <button id="mmReplaceGo" type="button" class="mm-replace-go">全部替换</button>
+        </div>
+      </div>
+    </div>
+
     <div id="mmWatchLayout" class="mm-watch-layout"></div>
   </section>
 
@@ -3758,9 +3799,13 @@
         return window.__mmSourceMode ? window.__mmSourceMode() : "listen";
       }
       function setStepLabels(mode) {
+        // 真实流程只有一档翻译（AI直译或机翻二选一），没有
+        // 「机翻完再AI精翻」两步，步骤名按当前选择显示。
+        const ai = !window.__mmTranslateMode || window.__mmTranslateMode() === "ai";
+        const tr = ai ? "3. AI翻译" : "3. 机翻";
         const labels = mode === "onscreen"
-          ? ["1. 抽帧去重", "2. 画面认字", "3. 机翻", "4. AI精翻"]
-          : ["1. 提取音频", "2. 韩语听写", "3. 机翻", "4. AI精翻"];
+          ? ["1. 提取画面", "2. 画面认字", tr, "4. 完成"]
+          : ["1. 提取音频", "2. 韩语听写", tr, "4. 完成"];
         dom.stepItems.forEach((el, i) => { if (labels[i]) el.textContent = labels[i]; });
       }
       function stageLabelText(stage, mode) {
@@ -3922,7 +3967,7 @@
           state.usingMock = false;
           dom.mockDataBadge.classList.add("is-hidden");
           dom.uploadStatusText.textContent = "正在上传视频到后端…";
-          updateStepUI(0, 8, currentSourceMode() === "onscreen" ? "上传并抽帧认字…" : "上传并提取音频…");
+          updateStepUI(0, 8, currentSourceMode() === "onscreen" ? "上传并提取画面…" : "上传并提取音频…");
 
           try {
             const fd = new FormData();
@@ -3957,8 +4002,8 @@
 
       function mapStageToStep(stage) {
         const s = String(stage || "").toLowerCase();
-        if (s.includes("refine") || s.includes("精翻")) return 3;
-        if (s.includes("mt") || s.includes("translat") || s.includes("机翻")) return 2;
+        if (s.includes("done") || s.includes("complete")) return 3;
+        if (s.includes("refine") || s.includes("translat") || s.includes("机翻")) return 2;
         if (s.includes("asr") || s.includes("whisper") || s.includes("听写") || s.includes("transcribe") || s.includes("onscreen") || s.includes("ocr") || s.includes("vision")) return 1;
         return 0;
       }
@@ -3982,7 +4027,9 @@
             const stepIdx = mapStageToStep(job.stage);
             const isDone = job.status === "done" || job.status === "completed";
             setStepLabels(job.source_mode || currentSourceMode());
-            updateStepUI(stepIdx, job.progress ?? 0, stageLabelText(job.stage, job.source_mode || currentSourceMode()), isDone);
+            updateStepUI(stepIdx, job.progress ?? 0,
+              job.progress_detail ? job.progress_detail + "…" :
+              stageLabelText(job.stage, job.source_mode || currentSourceMode()), isDone);
 
             if (Array.isArray(job.segments) && job.segments.length > 0) {
               mergeSegmentsSafely(job.segments, stepIdx >= 3 || isDone);
@@ -4050,7 +4097,7 @@
 
         // Step 1: 提取音频
         setStepLabels(currentSourceMode());
-        updateStepUI(0, 15, currentSourceMode() === "onscreen" ? "正在抽帧去重…" : "正在提取视频音轨…");
+        updateStepUI(0, 15, currentSourceMode() === "onscreen" ? "正在提取画面…" : "正在提取视频音轨…");
 
         // Step 2: 韩语听写
         state.mockTimers.push(setTimeout(() => {
@@ -4059,7 +4106,7 @@
 
         // Step 3: 机翻先出完整列表
         state.mockTimers.push(setTimeout(() => {
-          updateStepUI(2, 65, "机翻已完成，开始逐句 AI 精翻…");
+          updateStepUI(2, 65, "听写完成，开始 AI 翻译…");
           state.segments = MOCK_VIDEO_SEGMENTS.map((item, idx) => ({
             id: idx,
             start: item.start,
@@ -4099,7 +4146,7 @@
 
               const doneCount = idx + 1;
               const overallPct = 65 + Math.round((doneCount / total) * 35);
-              updateStepUI(3, overallPct, `AI 精翻进度 ${doneCount}/${total}`, doneCount === total);
+              updateStepUI(3, overallPct, `AI 翻译进度 ${doneCount}/${total}`, doneCount === total);
               updateRefineBar(doneCount, total);
 
               if (doneCount === total) {
@@ -4126,6 +4173,8 @@
         syncActiveSegmentHighlight(true);
       }
       window.__mmRenderSubtitles = renderSubtitleList;
+      window.__mmToast = showToast;
+      window.__mmUpdateLive = updateLiveCaptions;
 
       function buildSegmentHtml(seg, idx) {
         const isActive = idx === state.activeSegIndex;
@@ -5319,6 +5368,83 @@
   }
   $("mmEnterWatchBtn").addEventListener("click", () => openView("watch"));
   $("mmWatchExportBtn").addEventListener("click", () => openView("export", "watch"));
+
+  /* 一键去句号 / 一键替换词：改全部字幕，导出与历史同步 */
+  (function () {
+    const segs = () => (window.__mmState && window.__mmState.segments) || [];
+    const toast = (m) => { if (window.__mmToast) window.__mmToast(m); };
+    function refresh() {
+      if (window.__mmRenderSubtitles) window.__mmRenderSubtitles();
+      if (window.__mmUpdateLive) window.__mmUpdateLive();
+      if (window.__mmSaveHistory) window.__mmSaveHistory();
+    }
+    $("mmStripPeriodBtn").addEventListener("click", () => {
+      let n = 0;
+      segs().forEach((s) => {
+        ["zh", "ko"].forEach((k) => {
+          if (!s[k]) return;
+          const before = s[k];
+          s[k] = s[k].replace(/。/g, "");
+          if (s[k] !== before) { n += before.length - s[k].length; s.isUserEdited = true; }
+        });
+      });
+      if (n) refresh();
+      toast(n ? `已去掉 ${n} 个句号` : "没有句号可去");
+    });
+    const mask = $("mmReplaceMask");
+    const rowsBox = $("mmReplaceRows");
+    function addReplaceRow(from, to) {
+      const row = document.createElement("div");
+      row.className = "mm-replace-row";
+      row.innerHTML = '<input type="text" class="mm-replace-from" placeholder="听错的词" />' +
+        '<span class="mm-replace-arrow">→</span>' +
+        '<input type="text" class="mm-replace-to" placeholder="正确的词" />' +
+        '<button type="button" class="mm-replace-del" aria-label="删掉这条">×</button>';
+      row.querySelector(".mm-replace-from").value = from || "";
+      row.querySelector(".mm-replace-to").value = to || "";
+      row.querySelector(".mm-replace-del").addEventListener("click", () => {
+        if (rowsBox.children.length > 1) row.remove();
+        else { row.querySelector(".mm-replace-from").value = ""; row.querySelector(".mm-replace-to").value = ""; }
+      });
+      rowsBox.appendChild(row);
+      return row;
+    }
+    addReplaceRow();
+    $("mmReplaceAdd").addEventListener("click", () => {
+      const row = addReplaceRow();
+      row.scrollIntoView({ block: "nearest" });
+      row.querySelector(".mm-replace-from").focus();
+    });
+    $("mmReplaceWordBtn").addEventListener("click", () => {
+      mask.classList.add("is-open");
+      const first = rowsBox.querySelector(".mm-replace-from");
+      setTimeout(() => first && first.focus(), 60);
+    });
+    $("mmReplaceCancel").addEventListener("click", () => mask.classList.remove("is-open"));
+    mask.addEventListener("click", (e) => { if (e.target === mask) mask.classList.remove("is-open"); });
+    $("mmReplaceGo").addEventListener("click", () => {
+      const pairs = [...rowsBox.querySelectorAll(".mm-replace-row")]
+        .map((r) => [r.querySelector(".mm-replace-from").value,
+                     r.querySelector(".mm-replace-to").value])
+        .filter(([from]) => from);
+      if (!pairs.length) { toast("先填听错的词"); return; }
+      let n = 0;
+      pairs.forEach(([from, to]) => {
+        segs().forEach((s) => {
+          ["zh", "ko"].forEach((k) => {
+            if (!s[k] || !s[k].includes(from)) return;
+            n += s[k].split(from).length - 1;
+            s[k] = s[k].split(from).join(to);
+            s.isUserEdited = true;
+          });
+        });
+      });
+      mask.classList.remove("is-open");
+      if (n) refresh();
+      toast(n ? `已按 ${pairs.length} 条替换，共换了 ${n} 处` : "没找到要替换的词");
+    });
+  })();
+
   $("mmExportBackBtn").addEventListener("click", backFromExport);
   $("mmWatchBackBtn").addEventListener("click", closeView);
   document.addEventListener("keydown", (e) => {
@@ -5329,14 +5455,14 @@
   /* ---------- 舞台贴合视频宽高比，尺寸只随窗口/视频变，不随面板滚 ---------- */
   function fitFrame() {
     // Stage height/width follows the video aspect; the parameter panel
-    // takes all leftover space (no fixed 7:3). Caps keep a tall video
-    // from starving the panel: portrait stage <=70% height, landscape
-    // stage <=70% width.
+    // takes all leftover space. Caps keep a tall video from starving
+    // the panel: stage <=60%, parameter panel keeps 40% (30% was too
+    // cramped to operate).
     const vw = exportView.clientWidth || window.innerWidth;
     const vh = exportView.clientHeight || window.innerHeight;
     const landscape = vw > vh;
-    const availW = Math.max(80, (landscape ? vw * 0.70 : vw) - 20);
-    const availH = Math.max(80, (landscape ? vh : vh * 0.70) - 20);
+    const availW = Math.max(80, (landscape ? vw * 0.60 : vw) - 20);
+    const availH = Math.max(80, (landscape ? vh : vh * 0.60) - 20);
     const ratio = (video.videoWidth && video.videoHeight)
       ? video.videoWidth / video.videoHeight
       : (landscape ? 16 / 9 : 9 / 16);
