@@ -371,6 +371,20 @@ def _probe_video(path: Path) -> tuple[int, int]:
     return int(w), int(h)
 
 
+def _export_dims(src_w: int, src_h: int,
+                 aspect: str) -> tuple[int, int, str]:
+    """导出与效果预览共用同一套输出分辨率/缩放，位置、字号、描边
+    粗细都按同一分辨率算，预览所见即导出所得。"""
+    if aspect == "vertical":
+        return 720, 1280, \
+            "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280"
+    if aspect == "horizontal":
+        return 1280, 720, \
+            "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
+    out_w, out_h = src_w - src_w % 2, src_h - src_h % 2
+    return out_w, out_h, f"scale={out_w}:{out_h}"
+
+
 def _set_export(job_id: str, **fields):
     with _lock:
         _jobs[job_id].setdefault("export", {}).update(fields)
@@ -397,15 +411,7 @@ def _run_export(job_id: str, req: ExportRequest):
             raise RuntimeError("no subtitle segments to burn")
         src_w, src_h = _probe_video(src)
         duration = job.get("duration_sec") or _probe_duration(src)
-        if req.aspect == "vertical":
-            out_w, out_h = 720, 1280
-            vf = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280"
-        elif req.aspect == "horizontal":
-            out_w, out_h = 1280, 720
-            vf = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
-        else:
-            out_w, out_h = src_w - src_w % 2, src_h - src_h % 2
-            vf = f"scale={out_w}:{out_h}"
+        out_w, out_h, vf = _export_dims(src_w, src_h, req.aspect)
         ass_path = config.OUTPUT_DIR / f"{job_id}.export.ass"
         ass_path.write_text(to_ass(segs, req.lang, req.font_size,
                                    req.position, out_w, out_h, req.style,
@@ -552,7 +558,7 @@ def preview_frame(job_id: str, req: PreviewFrameRequest,
                 and float(s.get("start", 0)) - 0.5 <= t
                 <= float(s.get("end", 0)) + 0.5]
     cache_key = hashlib.sha256(json.dumps(
-        {"job": job_id, "t": round(t, 2), "seg": chosen, "ann": ann_at_t,
+        {"v": 2, "job": job_id, "t": round(t, 2), "seg": chosen, "ann": ann_at_t,
          "req": req.model_dump(exclude={"segments", "onscreen"})},
         sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
     config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -567,19 +573,9 @@ def preview_frame(job_id: str, req: PreviewFrameRequest,
             return FileResponse(out_path, media_type="image/png",
                                 headers={"X-Preview-Cache": "hit"})
         src_w, src_h = _probe_video(src)
-        if req.aspect == "vertical":
-            out_w, out_h = 720, 1280
-            vf = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280"
-        elif req.aspect == "horizontal":
-            out_w, out_h = 1280, 720
-            vf = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720"
-        else:
-            out_w, out_h = src_w - src_w % 2, src_h - src_h % 2
-            # Cap preview at 1280 wide (same proportions/ASS ratios).
-            if out_w > 1280:
-                out_h = round(out_h * 1280 / out_w / 2) * 2
-                out_w = 1280
-            vf = f"scale={out_w}:{out_h}"
+        # 与导出同一分辨率算位置/字号/描边粗细，不再把预览压到
+        # 1280 宽（取整会让粗细比例和导出对不上）。
+        out_w, out_h, vf = _export_dims(src_w, src_h, req.aspect)
         # Input-seek resets timestamps: shift the chosen segment (and any
         # onscreen labels overlapping t) so they are visible at 0.
         seg = adapters.Segment(start=-1.0, end=2.0,
